@@ -3,7 +3,8 @@
     include_once('./includes/headerNav.php');
     include_once('./includes/restriction.php');
     if(!(isset($_SESSION['logged-in']))){
-      header("Location:login.php?unauthorizedAccess");
+      if (!headers_sent()) { header("Location: login.php?unauthorizedAccess"); } else { echo "<script>window.location.href = \"login.php?unauthorizedAccess\";</script>"; }
+      exit;
     }
  ?>
 
@@ -15,7 +16,7 @@
         /* define how much data to show in a page from database*/
         $limit = 4;
         if(isset($_GET['page'])){
-          $page = $_GET['page'];
+          $page = max(1, (int) $_GET['page']);
           switch($page){
             case 1: $sn = 0; break;
             case 2: $sn = 4;break;

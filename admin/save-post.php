@@ -1,4 +1,5 @@
 <?php
+include_once "includes/restriction.php";
 include "includes/config.php";
 
 // Initialize error variable
@@ -11,7 +12,7 @@ if (isset($_FILES['prod-img'])) {
     $file_tmp = $_FILES['prod-img']['tmp_name']; 
     $file_type = $_FILES['prod-img']['type'];
     $tmp = explode('.', $file_name);
-    $file_ext = end($tmp);
+    $file_ext = strtolower(end($tmp));
     $extensions = array("jpeg", "jpg", "png");
 
     if (in_array($file_ext, $extensions) === false || strpos($file_type, 'image/') === false) {
@@ -34,40 +35,38 @@ if (isset($_FILES['prod-img'])) {
 }
 
 if ($error === false) {
-    session_start();
-    $today_date = date("j,n,Y"); 
-    $author = $_SESSION['customer_name'];
+    $today_date = date("j,n,Y");
+    $author = $_SESSION['customer_name'] ?? '';
 
-    // Escape user inputs
-    $product_category = $conn->real_escape_string($_POST['prod-category']);
-    $product_title = $conn->real_escape_string($_POST['prod-title']);
-    $product_price = $conn->real_escape_string($_POST['prod-price']);
-    $product_discount = $conn->real_escape_string($_POST['prod-discount']);
-    $product_desc = $conn->real_escape_string($_POST['prod-desc']);
-    $product_left = $conn->real_escape_string($_POST['noofitem']);
+    $stmt = $conn->prepare(
+        "INSERT INTO products (product_catag, product_title, product_price, discounted_price, product_desc, product_date, product_img, product_left, product_author, image_1, brand_name, model, year)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    );
+    $stmt->bind_param(
+        'sssssssssssss',
+        $_POST['prod-category'],
+        $_POST['prod-title'],
+        $_POST['prod-price'],
+        $_POST['prod-discount'],
+        $_POST['prod-desc'],
+        $today_date,
+        $file_name_new,
+        $_POST['noofitem'],
+        $author,
+        $file_name_new,
+        $_POST['prod-brand'],
+        $_POST['prod-model'],
+        $_POST['prod-year']
+    );
 
-    $product_brand = $conn->real_escape_string($_POST['prod-brand']);
-$product_model = $conn->real_escape_string($_POST['prod-model']);
-$product_year = $conn->real_escape_string($_POST['prod-year']);
-
-
-    // SQL query to insert data into database
-    // $sql = "INSERT INTO products (product_catag, product_title, product_price, discounted_price, product_desc, product_date, product_img, product_left, product_author)
-    //         VALUES ('$product_category', '$product_title', '$product_price', '$product_discount', '$product_desc', '$today_date', '$file_name_new', '$product_left', '$author')";
-    // $sql = "INSERT INTO products (product_catag, product_title, product_price, discounted_price, product_desc, product_date, product_img, product_left, product_author, image_1)
-    //     VALUES ('$product_category', '$product_title', '$product_price', '$product_discount', '$product_desc', '$today_date', '$file_name_new', '$product_left', '$author', '$file_name_new')";
-
-    $sql = "INSERT INTO products (product_catag, product_title, product_price, discounted_price, product_desc, product_date, product_img, product_left, product_author, image_1, brand_name, model, year)
-    VALUES ('$product_category', '$product_title', '$product_price', '$product_discount', '$product_desc', '$today_date', '$file_name_new', '$product_left', '$author', '$file_name_new', '$product_brand', '$product_model', '$product_year')";
-
-
-    // Execute query
-    if ($conn->query($sql) === TRUE) {
+    if ($stmt->execute()) {
         header("Location: post.php?success");
+        exit;
     } else {
-        echo "Error: " . $conn->error;
+        echo "Could not save the product.";
     }
 
+    $stmt->close();
     $conn->close();
 }
 ?>

@@ -1,7 +1,14 @@
 <?php
-    include "includes/config.php";
-$sql = "DELETE FROM customer where customer_id={$_GET['id']}"; //sql query for deleting
-$conn->query($sql); //executing sql query
+include_once "includes/restriction.php";
+include "includes/config.php";
 
-header("Location:http://localhost/electronics_shop/admin/users.php?succesfullyDeleted");
-?>
+$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+if ($id !== false && $id !== null) {
+    $stmt = $conn->prepare("DELETE FROM customer WHERE customer_id = ?");
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $stmt->close();
+}
+
+header("Location: users.php?succesfullyDeleted");
+exit;

@@ -2,7 +2,8 @@
     include_once('./includes/headerNav.php');
     include_once('./includes/restriction.php');
     if(!(isset($_SESSION['logged-in']))){
-        header("Location:login.php?unauthorizedAccess");
+        if (!headers_sent()) { header("Location: login.php?unauthorizedAccess"); } else { echo "<script>window.location.href = \"login.php?unauthorizedAccess\";</script>"; }
+      exit;
       }
  ?>
 <head>

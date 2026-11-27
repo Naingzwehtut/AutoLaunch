@@ -2,6 +2,20 @@
 
 A car dealership website built with PHP and MySQL. Customers browse and filter cars, reserve them online and pay at the showroom. Staff manage stock, orders, customers and enquiries from an admin panel.
 
+![AutoLaunch home page](docs/screenshots/home.png)
+
+## Screenshots
+
+| Browse and filter cars | Car details |
+|---|---|
+| ![Car listing with filters](docs/screenshots/cars.png) | ![Car detail page](docs/screenshots/car-detail.png) |
+
+| Admin dashboard | Admin car management |
+|---|---|
+| ![Admin dashboard](docs/screenshots/admin-dashboard.png) | ![Admin car list](docs/screenshots/admin-cars.png) |
+
+<p align="center"><img src="docs/screenshots/mobile.png" alt="Home page on a phone" width="300"></p>
+
 ## Features
 
 **Store**

@@ -36,7 +36,7 @@
 .toolbar .input, .toolbar .select { height: 38px; width: auto; }
 .toolbar .search { position: relative; flex: 1; min-width: 200px; }
 .toolbar .search input { width: 100%; padding-left: 38px; }
-.toolbar .search .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.toolbar .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 .table form { display: inline; }
 .message-preview { color: var(--muted); max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .unread td { background: #f8faff; }

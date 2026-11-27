@@ -37,15 +37,15 @@
             if(isset($_POST['submit']) AND !(empty($_POST['search'])) OR isset($_POST['catag'])) {
 
               if(isset($_GET['catag'])) {
-                $seacrh_term = mysqli_real_escape_string($conn, $_GET['catag']);
+                $seacrh_term = (string) $_GET['catag'];
               } else {
-                $seacrh_term = mysqli_real_escape_string($conn, $_POST['search']);
+                $seacrh_term = (string) $_POST['search'];
               }
 
             
 
             if (isset($_GET['page'])){
-              $page = $_GET['page'];
+              $page = max(1, (int) $_GET['page']);
             } else {
               $page = 1;
             }
@@ -58,28 +58,21 @@
               //making search_term string to array each value separated by space
               $search_term_array = explode(" ",$seacrh_term);
 
-              // Loop over each item
-              for($search=0; $search<sizeof($search_term_array); $search++){
-              
-                $array_length = sizeof($search_term_array);
-                
-                if($array_length > 1) {
+              // The first word matches the title; with two or more words, the second matches the category
+              $first_term = '%' . $search_term_array[0] . '%';
 
-                  $search_query = "SELECT * FROM products WHERE products.product_title LIKE '%{$search_term_array[$search]}%' AND products.product_catag LIKE '%{$search_term_array[$search+1]}%' ORDER BY products.product_id DESC LIMIT {$offset},{$limit}";
-
-                }
-
-                if($array_length == 1) {
-
-                  $search_query = "SELECT * FROM products WHERE  products.product_title LIKE '%{$search_term_array[$search]}%' OR products.product_catag LIKE '%{$search_term_array[$search]}%' ORDER BY products.product_id DESC LIMIT {$offset},{$limit}";
-
-                }
-
-                break;
+              if (sizeof($search_term_array) > 1) {
+                $second_term = '%' . $search_term_array[1] . '%';
+                $search_stmt = $conn->prepare("SELECT * FROM products WHERE products.product_title LIKE ? AND products.product_catag LIKE ? ORDER BY products.product_id DESC LIMIT ?, ?");
+                $search_stmt->bind_param('ssii', $first_term, $second_term, $offset, $limit);
+              } else {
+                $search_stmt = $conn->prepare("SELECT * FROM products WHERE products.product_title LIKE ? OR products.product_catag LIKE ? ORDER BY products.product_id DESC LIMIT ?, ?");
+                $search_stmt->bind_param('ssii', $first_term, $first_term, $offset, $limit);
               }
 
               // Execute search query
-              $search_result = $conn->query($search_query);
+              $search_stmt->execute();
+              $search_result = $search_stmt->get_result();
               $new_product_counter = 1;
 
             // Query used earlier 

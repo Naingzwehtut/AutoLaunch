@@ -4,8 +4,11 @@
 
     //this will provide previous user value before updating 
     include "includes/config.php";
-    $sql = "SELECT * FROM customer where customer_id={$_GET['id']}";
-    $result = $conn->query($sql);
+    $customer_id = (int) ($_GET['id'] ?? 0);
+    $stmt = $conn->prepare("SELECT * FROM customer WHERE customer_id = ?");
+    $stmt->bind_param('i', $customer_id);
+    $stmt->execute();
+    $result = $stmt->get_result();
     // output data of each row
     $row = $result->fetch_assoc();
     $_SESSION['previous_name'] = $row['customer_fname'];
@@ -96,16 +99,23 @@
    if(isset($_POST['update'])){
     //below sql will update user details inside sql table when update is clicked
     include "includes/config.php";
-    $sql1 = "UPDATE customer 
-             SET  customer_fname= '{$_POST['name']}' ,
-                  customer_phone= '{$_POST['phone']}' ,
-                  customer_address= '{$_POST['address']}' ,
-                  customer_role= '{$_POST['role']}' 
-             WHERE customer_id={$_GET['id']} ";
-    $conn->query($sql1);   
-    
+    $stmt1 = $conn->prepare("UPDATE customer
+             SET customer_fname = ?,
+                 customer_phone = ?,
+                 customer_address = ?,
+                 customer_role = ?
+             WHERE customer_id = ?");
+    $stmt1->bind_param('ssssi', $_POST['name'], $_POST['phone'], $_POST['address'], $_POST['role'], $customer_id);
+    $stmt1->execute();
+    $stmt1->close();
+
     $conn->close();
-    header("Location:http://localhost/E-commerce/admin/update-user.php?succesfullyUpdated");
-    // http://localhost/E-commerce/admin/update-user.php?id=9
+    $target = "update-user.php?id=" . $customer_id . "&succesfullyUpdated";
+    if (!headers_sent()) {
+        header("Location: " . $target);
+    } else {
+        echo '<script>window.location.href = ' . json_encode($target) . ';</script>';
+    }
+    exit;
    }
 ?>

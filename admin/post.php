@@ -2,7 +2,8 @@
     include_once('./includes/headerNav.php');
     include_once('./includes/restriction.php');
     if(!(isset($_SESSION['logged-in']))){
-      header("Location:login.php?unauthorizedAccess");
+      if (!headers_sent()) { header("Location: login.php?unauthorizedAccess"); } else { echo "<script>window.location.href = \"login.php?unauthorizedAccess\";</script>"; }
+      exit;
     }
  ?>
 
@@ -21,7 +22,7 @@
                   /* define how much data to show in a page from database*/
                   $limit = 10;
                   if(isset($_GET['page'])){
-                    $page = $_GET['page'];
+                    $page = max(1, (int) $_GET['page']);
                     switch($page){
                       case 1: $sn = 0; break;
                       case 2: $sn = 4;break;
@@ -44,19 +45,14 @@
                   //define from which row to start extracting data from database
                   $offset = ($page - 1) * $limit; //remember offset formula this is why we need page var here
 
-                  if($_SESSION["customer_role"] == 'admin'){
-                    /* select query of post table for admin user */
-                    //this will fetch product data in descending order with applied limitation per page
-                    $sql = "SELECT * FROM products
-                            ORDER BY products.product_id DESC LIMIT {$offset},{$limit}";
-
-                  }elseif($_SESSION["user_role"] == 'normal'){
-                    /* select query of post table for normal user */
-                    $sql = "SELECT * FROM products WHERE product_author='{$_SESSION['customer_name']}'
-                            ORDER BY products.product_id DESC LIMIT {$offset},{$limit}";
-                  }
-
-                  $result = $conn->query($sql) or die("Query Failed.");
+                  // restriction.php only lets admins this far, so every product is listed
+                  /* select query of post table for admin user */
+                  //this will fetch product data in descending order with applied limitation per page
+                  $stmt = $conn->prepare("SELECT * FROM products
+                          ORDER BY products.product_id DESC LIMIT ?, ?");
+                  $stmt->bind_param('ii', $offset, $limit);
+                  $stmt->execute();
+                  $result = $stmt->get_result();
                   //means if no of rows found on the basis of query is >0 then goes inside if
                   if ($result->num_rows > 0) {
                 ?>

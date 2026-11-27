@@ -49,10 +49,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           $totalPrice = $productPrice * $quantity;
 
           // Insert query
-          $sql = "INSERT INTO orders (product_name, product_price, quantity, total_price, user_id) 
-                  VALUES ('$productName', '$productPrice', '$quantity', '$totalPrice', '$userId')";
+          $stmt = $conn->prepare("INSERT INTO orders (product_name, product_price, quantity, total_price, user_id)
+                  VALUES (?, ?, ?, ?, ?)");
+          $stmt->bind_param('ssssi', $productName, $productPrice, $quantity, $totalPrice, $userId);
 
-          if (mysqli_query($conn, $sql)) {
+          if ($stmt->execute()) {
             // Successfully inserted into the orders table
             echo "<script>
                     alert('Order placed successfully!');

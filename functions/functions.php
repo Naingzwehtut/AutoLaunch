@@ -48,13 +48,17 @@
 
     function get_product($id){
         global $conn;
-        $query = "SELECT * FROM products WHERE products.product_id = $id";
-        return $result = mysqli_query($conn, $query);
+        $id = (int) $id;
+        $stmt = $conn->prepare("SELECT * FROM products WHERE products.product_id = ?");
+        $stmt->bind_param('i', $id);
+        $stmt->execute();
+        return $stmt->get_result();
     }
     function get_items_by_category_items($category){
         global $conn;
-        $query = "SELECT * FROM products WHERE products.product_catag = '$category' AND products.status = 1";
-
-        return $result = mysqli_query($conn, $query);
+        $stmt = $conn->prepare("SELECT * FROM products WHERE products.product_catag = ? AND products.status = 1");
+        $stmt->bind_param('s', $category);
+        $stmt->execute();
+        return $stmt->get_result();
     }
 ?>

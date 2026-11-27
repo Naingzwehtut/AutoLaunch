@@ -2,10 +2,18 @@
 include_once('./includes/headerNav.php');
 //this restriction will secure the pages path injection
 if (!(isset($_SESSION['id']))) {
-  header("location:index.php?UnathorizedUser");
+  if (!headers_sent()) {
+    header("location:index.php?UnathorizedUser");
+  } else {
+    echo '<script>window.location.href = "index.php?UnathorizedUser";</script>';
+  }
+  exit;
 }
-$sql8 = "SELECT * FROM  customer WHERE customer_id='{$_SESSION['id']}';";
-$result8 = $conn->query($sql8);
+$customer_id = (int) $_SESSION['id'];
+$stmt8 = $conn->prepare("SELECT * FROM customer WHERE customer_id = ?");
+$stmt8->bind_param('i', $customer_id);
+$stmt8->execute();
+$result8 = $stmt8->get_result();
 $row8 = $result8->fetch_assoc();
 $_SESSION['customer_name'] = $row8['customer_fname'];
 $_SESSION['customer_email'] = $row8['customer_email'];
@@ -23,11 +31,14 @@ FROM
 orders o
 JOIN 
 products p ON o.product_name = p.product_title
-WHERE 
-o.user_id = '{$_SESSION['id']}'
-ORDER BY 
+WHERE
+o.user_id = ?
+ORDER BY
 o.order_date DESC;";
-$orders_result = $conn->query($sql_orders);
+$stmt_orders = $conn->prepare($sql_orders);
+$stmt_orders->bind_param('i', $customer_id);
+$stmt_orders->execute();
+$orders_result = $stmt_orders->get_result();
 $conn->close();
 ?>
 
@@ -362,30 +373,26 @@ if (isset($_POST['save'])) {
 
   if (!empty($_POST['name']) and !empty($_POST['email'])) {
     include "includes/config.php";
-    $sql6 = "UPDATE customer 
-                  SET  customer_fname= '{$_POST['name']}' ,
-                       customer_email= '{$_POST['email']}' 
-                  WHERE customer_id= '{$_SESSION['id']}' ";
-    $conn->query($sql6);
+    $stmt6 = $conn->prepare("UPDATE customer SET customer_fname = ?, customer_email = ? WHERE customer_id = ?");
+    $stmt6->bind_param('ssi', $_POST['name'], $_POST['email'], $customer_id);
+    $stmt6->execute();
     $conn->close();
     echo "success";
   }
   if (!empty($_POST['address'])) {
     include "includes/config.php";
-    $sql6 = "UPDATE customer 
-                  SET  customer_address= '{$_POST['address']}'
-                  WHERE customer_id= '{$_SESSION['id']}' ";
-    $conn->query($sql6);
+    $stmt6 = $conn->prepare("UPDATE customer SET customer_address = ? WHERE customer_id = ?");
+    $stmt6->bind_param('si', $_POST['address'], $customer_id);
+    $stmt6->execute();
 
     $conn->close();
     echo "success";
   }
   if (!empty($_POST['number'])) {
     include "includes/config.php";
-    $sql6 = "UPDATE customer 
-                  SET  customer_phone= '{$_POST['number']}'
-                  WHERE customer_id= '{$_SESSION['id']}' ";
-    $conn->query($sql6);
+    $stmt6 = $conn->prepare("UPDATE customer SET customer_phone = ? WHERE customer_id = ?");
+    $stmt6->bind_param('si', $_POST['number'], $customer_id);
+    $stmt6->execute();
 
     $conn->close();
     echo "success";

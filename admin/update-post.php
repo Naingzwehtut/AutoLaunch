@@ -4,8 +4,11 @@
 
     //this will provide previous user value before updating 
     include "includes/config.php";
-    $sql = "SELECT * FROM products where product_id={$_GET['id']}";
-    $result = $conn->query($sql);
+    $product_id = (int) ($_GET['id'] ?? 0);
+    $stmt = $conn->prepare("SELECT * FROM products WHERE product_id = ?");
+    $stmt->bind_param('i', $product_id);
+    $stmt->execute();
+    $result = $stmt->get_result();
     // output data of each row
     $row = $result->fetch_assoc();
     $_SESSION['previous_title'] = $row['product_title'];
@@ -176,22 +179,41 @@
         // Update the product details in the database
         include "includes/config.php";
         
-        $sql1 = "UPDATE products
-                 SET product_title= '{$_POST['title']}',
-                     product_catag= '{$_POST['catag']}',
-                     product_price= '{$_POST['price']}',
-                     discounted_price= '{$_POST['discount']}',
-                     product_desc= '{$_POST['desc']}',
-                     product_img= '{$_POST['newimg']}',
-                     product_left= '{$_POST['noofitem']}',
-                     brand_name= '{$_POST['brand']}',  
-                     model= '{$_POST['model']}', 
-                     year= '{$_POST['year']}'    
-                 WHERE product_id={$_GET['id']}";
-
-        $conn->query($sql1);   
+        $stmt1 = $conn->prepare("UPDATE products
+                 SET product_title = ?,
+                     product_catag = ?,
+                     product_price = ?,
+                     discounted_price = ?,
+                     product_desc = ?,
+                     product_img = ?,
+                     product_left = ?,
+                     brand_name = ?,
+                     model = ?,
+                     year = ?
+                 WHERE product_id = ?");
+        $stmt1->bind_param(
+            'ssssssssssi',
+            $_POST['title'],
+            $_POST['catag'],
+            $_POST['price'],
+            $_POST['discount'],
+            $_POST['desc'],
+            $_POST['newimg'],
+            $_POST['noofitem'],
+            $_POST['brand'],
+            $_POST['model'],
+            $_POST['year'],
+            $product_id
+        );
+        $stmt1->execute();
+        $stmt1->close();
         $conn->close();
 
-        header("Location:http://localhost/electronics_shop/admin/post.php?succesfullyUpdated");
+        if (!headers_sent()) {
+            header("Location: post.php?succesfullyUpdated");
+        } else {
+            echo '<script>window.location.href = "post.php?succesfullyUpdated";</script>';
+        }
+        exit;
     }
 ?>

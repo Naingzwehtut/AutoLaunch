@@ -110,19 +110,26 @@
                 echo '<div class="alert alert-danger">All Fields must be entered.</div>';
                 die();
             } else {
-                $email = mysqli_real_escape_string($conn, $_POST['userEmail']);
-                $password =$_POST['password'];
-            
-                $sql = "SELECT customer_email, customer_pwd FROM customer WHERE customer_email = '{$email}' AND customer_pwd= '{$password}'";
-            
-                $result = mysqli_query($conn, $sql) or die("Query Failed.");
-            
-                if (mysqli_num_rows($result) > 0) {
+                require_once __DIR__ . '/../includes/auth.php';
+
+                $stmt = $conn->prepare("SELECT customer_id, customer_pwd, customer_role FROM customer WHERE customer_email = ? LIMIT 1");
+                $stmt->bind_param('s', $_POST['userEmail']);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+
+                if (
+                    $row
+                    && $row['customer_role'] === 'admin'
+                    && verify_customer_password($conn, (int) $row['customer_id'], $_POST['password'], $row['customer_pwd'])
+                ) {
+                    session_regenerate_id(true);
                     $_SESSION['logged-in'] = '1';
                     header("Location: ./post.php");
-                    } else {
+                    exit;
+                } else {
                     echo '<div class="alert alert-danger">Username and Password are not matched.</div>';
-                    }
+                }
                 }
             }
     ?>

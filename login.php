@@ -119,19 +119,19 @@ if ($result5->num_rows > 0) {
 
     <?php
     if (isset($_POST['login'])) {
-        // Sanitize user inputs
-        $email = mysqli_real_escape_string($conn, $_POST['email']);
-        $password = mysqli_real_escape_string($conn, $_POST['pwd']);
+        require_once __DIR__ . '/includes/auth.php';
 
         // Check if email exists in the database
-        $sql = "SELECT * FROM customer WHERE customer_email='{$email}' LIMIT 1;";
-        $result = $conn->query($sql);
+        $stmt = $conn->prepare("SELECT * FROM customer WHERE customer_email = ? LIMIT 1");
+        $stmt->bind_param('s', $_POST['email']);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
 
-        if ($result->num_rows === 1) {
-            $row = $result->fetch_assoc();
-
-            // Use password_verify for hashed passwords
-            if ($password === $row['customer_pwd']) { // Replace with password_verify($password, $row['customer_pwd']) if using hashed passwords
+        if ($row) {
+            if (verify_customer_password($conn, (int) $row['customer_id'], $_POST['pwd'], $row['customer_pwd'])) {
+                // A fresh session id, so a session id set before login can't be reused
+                session_regenerate_id(true);
                 // Create session variables for user
                 $_SESSION['id'] = $row['customer_id'];
                 $_SESSION['customer_role'] = $row['customer_role'];

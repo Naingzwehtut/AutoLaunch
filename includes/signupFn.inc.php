@@ -53,6 +53,10 @@ function pwdMatch($pwd,$rpwd) {
 
 function createUser($name,$email,$address,$pwd,$number){
 require __DIR__ . '/db.php';
+require_once __DIR__ . '/auth.php';
+
+// Store a hash, never the password itself
+$pwd = hash_customer_password($pwd);
 
 
 

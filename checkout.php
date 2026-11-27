@@ -1,605 +1,156 @@
-<?php   include_once('./includes/headerNav.php'); ?>
-<div class="overlay" data-overlay></div>
+<?php
+require __DIR__ . '/includes/bootstrap.php';
 
-<header>
-
-  <?php require_once './includes/topheadactions.php'; ?>
-
-  <?php require_once './includes/mobilenav.php'; ?>
-
-    <style>
-        * {
-    font-family: Arial, Helvetica, sans-serif;
-    box-sizing: border-box;
-
+require_login('checkout.php');
+$user = current_user();
+$items = cart_items();
+if (!$items) {
+    flash('info', 'Your cart is empty.');
+    redirect('cart.php');
 }
-:root{
-    --main-maroon: #CE5959;
-    --deep-maroon: #89375F;
-}
+$total = cart_total($items);
+$errors = [];
+$form = [
+    'phone' => $user['customer_phone'],
+    'address' => $user['customer_address'],
+];
 
-.appointments-section {
-    width: 80%;
-    margin-left: auto;
-    margin-right: auto;
-    margin-top: 20px;
-}
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf('checkout.php');
+    $form['phone'] = trim((string) ($_POST['phone'] ?? ''));
+    $form['address'] = trim((string) ($_POST['address'] ?? ''));
 
-input {
-    border: none;
-    outline: none;
-}
-
-.appointment-heading {
-    text-align: center;
-}
-
-.appointment-head {
-    font-size: 40px;
-    font-weight: 700;
-    margin-bottom: 0;
-    color: var( --main-maroon);
-}
-
-.appointment-line {
-    width: 160px;
-    height: 3px;
-    border-radius: 10px;
-    background-color: var( --main-maroon);
-    display: inline-block;
-}
-
-.edit-detail-field .child-detail-inner {
-    width: 100%;
-    display: flex;
-    margin-top: 10px;
-    justify-content: space-between;
-    margin-left: auto;
-    margin-right: auto;
-}
-
-.Add-child-section {
-    margin-top: 40px;
-}
-
-.Add-child-section .child-heading-t {
-    font-size: 25px;
-    font-weight: 700;
-    color: var( --main-maroon);
-}
-
-.Add-child-section .child-fields1 {
-    width: 49%;
-    height: 55px;
-    border: 1px solid var( --main-maroon);
-    border-radius: 5px;
-    margin-bottom: 30px;
-    padding: 15px;
-    background-color: #FFFFFF;
-    position: relative;
-    box-shadow: 2px 2px 2px rgb(185, 184, 184);
-}
-
-.Add-child-section .child-fields1 input {
-    color: #000000;
-    font-weight: 700;
-    width: 100%;
-    background-color: transparent;
-}
-
-.Add-child-section .child-fields1::before {
-    position: absolute;
-    content: "First Name";
-    top: -10px;
-    background-image: linear-gradient(#FFFCF6, #FFFFFF);
-    padding-left: 4px;
-    padding-right: 4px;
-    color: var( --main-maroon);
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.Add-child-section .child-fields1 input {
-    color: #000000;
-    font-weight: 700;
-    width: 100%;
-    background-color: transparent;
-}
-
-.Add-child-section .child-fields3 {
-    width: 49%;
-    height: 55px;
-    border: 1px solid var( --main-maroon);
-    border-radius: 5px;
-    margin-bottom: 30px;
-    padding: 15px;
-    background-color: #FFFFFF;
-    position: relative;
-    box-shadow: 2px 2px 2px rgb(185, 184, 184);
-}
-
-.Add-child-section .child-fields3 input {
-    color: #000000;
-    font-weight: 700;
-    width: 100%;
-    background-color: transparent;
-}
-
-.Add-child-section .child-fields3::before {
-    position: absolute;
-    content: "Last Name";
-    top: -10px;
-    background-image: linear-gradient(#FFFCF6, #FFFFFF);
-    padding-left: 4px;
-    padding-right: 4px;
-    color: var( --main-maroon);
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.Add-child-section .child-fields4 {
-    width: 49%;
-    height: 55px;
-    border: 1px solid var( --main-maroon);
-    border-radius: 5px;
-    margin-bottom: 30px;
-    padding: 15px;
-    background-color: #FFFFFF;
-    position: relative;
-    box-shadow: 2px 2px 2px rgb(185, 184, 184);
-}
-
-.Add-child-section .child-fields4::before {
-    position: absolute;
-    content: "House Number or Name";
-    top: -10px;
-    background-image: linear-gradient(#FFFCF6, #FFFFFF);
-    padding-left: 4px;
-    padding-right: 4px;
-    color: var( --main-maroon);
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.Add-child-section .child-fields4 input {
-    color: #000000;
-    font-weight: 700;
-    width: 100%;
-    background-color: transparent;
-}
-
-.Add-child-section .child-fields5 {
-    width: 49%;
-    height: 55px;
-    border: 1px solid var( --main-maroon);
-    border-radius: 5px;
-    margin-bottom: 30px;
-    padding: 15px;
-    background-color: #FFFFFF;
-    position: relative;
-    box-shadow: 2px 2px 2px rgb(185, 184, 184);
-}
-
-.Add-child-section .child-fields5::before {
-    position: absolute;
-    content: "Street or Road";
-    top: -10px;
-    background-image: linear-gradient(#FFFCF6, #FFFFFF);
-    padding-left: 4px;
-    padding-right: 4px;
-    color: var( --main-maroon);
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.Add-child-section .child-fields5 input {
-    color: #000000;
-    font-weight: 700;
-    width: 100%;
-    background-color: transparent;
-}
-
-.Add-child-section .child-fields6 {
-    width: 49%;
-    height: 55px;
-    border: 1px solid var( --main-maroon);
-    border-radius: 5px;
-    margin-bottom: 30px;
-    padding: 15px;
-    background-color: #FFFFFF;
-    position: relative;
-    box-shadow: 2px 2px 2px rgb(185, 184, 184);
-}
-
-.Add-child-section .child-fields6::before {
-    position: absolute;
-    content: "Town or City";
-    top: -10px;
-    background-image: linear-gradient(#FFFCF6, #FFFFFF);
-    padding-left: 4px;
-    padding-right: 4px;
-    color: var( --main-maroon);
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.Add-child-section .child-fields6 input {
-    color: #000000;
-    font-weight: 700;
-    width: 100%;
-    background-color: transparent;
-}
-
-.Add-child-section .child-fields7 {
-    width: 49%;
-    height: 55px;
-    border: 1px solid var( --main-maroon);
-    border-radius: 5px;
-    margin-bottom: 30px;
-    padding: 15px;
-    background-color: #FFFFFF;
-    position: relative;
-    box-shadow: 2px 2px 2px rgb(185, 184, 184);
-}
-
-.Add-child-section .child-fields7::before {
-    position: absolute;
-    content: "Post Code";
-    top: -10px;
-    background-image: linear-gradient(#FFFCF6, #FFFFFF);
-    padding-left: 4px;
-    padding-right: 4px;
-    color: var( --main-maroon);
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.Add-child-section .child-fields7 input {
-    color: #000000;
-    font-weight: 700;
-    width: 100%;
-    background-color: transparent;
-}
-
-.Add-child-section .child-fields8 {
-    width: 49%;
-    height: 55px;
-    border: 1px solid var( --main-maroon);
-    border-radius: 5px;
-    margin-bottom: 30px;
-    padding: 15px;
-    background-color: #FFFFFF;
-    position: relative;
-    box-shadow: 2px 2px 2px rgb(185, 184, 184);
-}
-
-.Add-child-section .child-fields8::before {
-    position: absolute;
-    content: "Contact Number";
-    top: -10px;
-    background-image: linear-gradient(#FFFCF6, #FFFFFF);
-    padding-left: 4px;
-    padding-right: 4px;
-    color: var( --main-maroon);
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.Add-child-section .child-fields8 input {
-    color: #000000;
-    font-weight: 700;
-    width: 100%;
-    background-color: transparent;
-}
-
-.Add-child-section .child-fields9 {
-    width: 49%;
-    height: 55px;
-    border: 1px solid var( --main-maroon);
-    border-radius: 5px;
-    margin-bottom: 30px;
-    padding: 15px;
-    background-color: #FFFFFF;
-    position: relative;
-    box-shadow: 2px 2px 2px rgb(185, 184, 184);
-}
-
-.Add-child-section .child-fields9::before {
-    position: absolute;
-    content: "Email Address";
-    top: -10px;
-    background-image: linear-gradient(#FFFCF6, #FFFFFF);
-    padding-left: 4px;
-    padding-right: 4px;
-    color: var( --main-maroon);
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.Add-child-section .child-fields9 input {
-    color: #000000;
-    font-weight: 700;
-    width: 100%;
-    background-color: transparent;
-}
-
-.Add-child-section .Address-field {
-    width: 100%;
-    height: 55px;
-    border: 1px solid var( --main-maroon);
-    border-radius: 5px;
-    margin-bottom: 30px;
-    padding: 15px;
-    background-color: #FFFFFF;
-    position: relative;
-    box-shadow: 2px 2px 2px rgb(185, 184, 184);
-}
-
-.Add-child-section .Address-field input {
-    color: #000000;
-    font-weight: 700;
-    width: 100%;
-    height: 100%;
-}
-
-.Add-child-section .Address-field::before {
-    position: absolute;
-    content: "Country Name";
-    top: -10px;
-    background-image: linear-gradient(#FFFCF6, #FFFFFF);
-    padding-left: 4px;
-    padding-right: 4px;
-    color: var( --main-maroon);
-    font-weight: 600;
-    font-size: 13px;
-}
-
-
-.Add-child-section .child-dob p {
-    font-size: 25px;
-    font-weight: 700;
-    color: var( --main-maroon);
-}
-
-.Add-child-section .dob-fields {
-    margin-top: 20px;
-    width: 60%;
-    height: 55px;
-    border: 1px solid var( --main-maroon);
-    border-radius: 5px;
-    margin-bottom: 30px;
-    padding: 15px;
-    background-color: #FFFFFF;
-    padding-right: 30px;
-    position: relative;
-    box-shadow: 2px 2px 2px rgb(185, 184, 184);
-    display: flex;
-    justify-content: space-between;
-}
-
-.Add-child-section .dob-fields span svg {
-    width: 25px;
-    height: 25px;
-    margin-left: auto;
-}
-
-.Add-child-section .dob-fields input {
-    color: #000000;
-    font-weight: 700;
-    width: 80%;
-    background-color: transparent;
-}
-
-.child-register-btn {
-    padding-top: 5px;
-}
-
-.child-register-btn p {
-    width: 550px;
-    height: 60px;
-    background-color: var( --main-maroon);
-    box-shadow: 0px 0px 4px #615f5f;
-    line-height: 60px;
-    color: #FFFFFF;
-    margin-left: auto;
-    border-radius: 8px;
-    text-align: center;
-    cursor: pointer;
-    font-size: 19px;
-    font-weight: 600;
-}
-
-.Add-child-section .Address-field textarea {
-    display: none;
-}
-
-@media screen and (max-width: 794px) {
-
-
-    .child-register-btn p {
-        width: 100%;
+    if (strlen(preg_replace('/[^0-9]/', '', $form['phone'])) < 7) {
+        $errors['phone'] = 'Enter a phone number we can reach you on.';
+    }
+    if (mb_strlen($form['address']) < 5) {
+        $errors['address'] = 'Enter your address.';
+    }
+    if (empty($_POST['agree'])) {
+        $errors['agree'] = 'Please confirm the reservation terms.';
     }
 
-    .edit-detail-field .child-heading-t {
-        margin-bottom: 25px;
-    }
+    if (!$errors) {
+        $conn->begin_transaction();
+        try {
+            $userId = (int) $user['customer_id'];
+            $update = $conn->prepare("UPDATE customer SET customer_phone = ?, customer_address = ? WHERE customer_id = ?");
+            $update->bind_param('ssi', $form['phone'], $form['address'], $userId);
+            $update->execute();
 
-    .edit-detail-field .child-detail-inner {
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        margin-top: 0px;
-        justify-content: unset;
-    }
-
-    .child-fields,
-    .child-fields1,
-    .child-fields3 {
-        width: 100% !important;
-    }
-
-    .dob-fields {
-        width: 100% !important;
-    }
-}
-
-@media screen and (max-width: 629px) {
-    .Add-child-section {
-        width: 80%;
-        margin-left: auto;
-        margin-right: auto;
-    }
-}
-
-@media screen and (max-width: 409px) {
-    .Add-child-section {
-        width: 90%;
-        margin-left: auto;
-        margin-right: auto;
-    }
-}
-
-@media screen and (max-width:628px) {
-    .appointments-section {
-        width: 100% !important;
-
-    }
-
-}
-
-.error-ms {
-    color: var( --main-maroon);
-    margin-bottom: 10px;
-}
-    </style>
-</header>
-
-<body>
-    
-                <div class="appointments-section">
-
-                    <div class="appointment-heading">
-                            <p class="appointment-head">CheckOut</p>
-                            <span class="appointment-line"></span>
-
-                        </div>
-                   
-                    <div class="inner-appointment">
-                
-                    <section class="edit-detail-field">
-                        <div class="Add-child-section">
-                            <div class="child-detail-inner">
-                              
-                                <div class="child-fields1">
-                                    <input type="text" style="color: #676767;" placeholder="First Name">
-                                </div>
-                                <div class="child-fields3">
-                                    <input type="text" style="color: #676767;" placeholder="Last Name">
-                                </div>
-
-                            </div>
-                            <div class="child-detail-inner">
-                              
-                                <div class="child-fields child-fields4">
-                                    <input type="text" placeholder="P-134">
-                                </div>
-                                <div class="child-fields child-fields5 ">
-                                    <input type="text" placeholder="A5">
-                                </div>
-
-</div>
-                            <div class="child-detail-inner">
-                              
-                                <div class="child-fields child-fields6">
-                                    <input type="text" placeholder="Manchester">
-                                </div>
-                                <div class="child-fields child-fields7 ">
-                                    <input type="text" placeholder="38000">
-                                </div>
-
-                            </div>
-                            
-                            <div class="child-detail-inner">
-                              
-                                <div class="child-fields Address-field">
-                                    <input type="text" style="color: #676767;" placeholder="United kingdom">
-                                  
-                                </div>
-
-                               
-
-                            </div>
-                            <div class="child-detail-inner">
-                              
-                                <div class="child-fields child-fields8">
-                                    <input type="text" placeholder="+1 0000-0000-0000">
-                                </div>
-                                <div class="child-fields child-fields9">
-                                    <input type="text" placeholder="example@email.com">
-                                </div>
-
-                            </div>
-                         
-                            <div class="child-register-btn">
-                                <span class="error-ms"></span>
-                                <p onclick="checkFields()">Proceed To Order</p>
-                            </div>
-
-
-                        </div>
-
-                    </section>                  
-                    </div>
-
-            </div>
-            
-
-
-            <script>
-                
-                function checkFields() {
-        let fields = document.querySelectorAll('.child-fields input');
-        let error = document.querySelector('.error-ms');
-        let allFilled = true;
-
-        // Check if all fields are filled
-        for (let i = 0; i < fields.length; i++) {
-            if (fields[i].value.trim() === '') { // Ensure no field is empty
-                error.innerHTML = "Please fill all fields.";
-                allFilled = false;
-                break; // Stop checking further
+            $stock = $conn->prepare("UPDATE products SET product_left = product_left - ? WHERE product_id = ? AND product_left >= ?");
+            $insert = $conn->prepare("INSERT INTO orders (product_name, product_price, quantity, total_price, user_id) VALUES (?, ?, ?, ?, ?)");
+            foreach ($items as $item) {
+                $car = $item['car'];
+                $id = (int) $car['product_id'];
+                $qty = $item['qty'];
+                $stock->bind_param('iii', $qty, $id, $qty);
+                $stock->execute();
+                if ($stock->affected_rows !== 1) {
+                    throw new RuntimeException($car['product_title'] . ' just sold out.');
+                }
+                $price = (float) $car['product_price'];
+                $lineTotal = $price * $qty;
+                $name = $car['product_title'];
+                $insert->bind_param('sdidi', $name, $price, $qty, $lineTotal, $userId);
+                $insert->execute();
             }
-        }
-
-        // If all fields are filled, proceed with success actions
-        if (allFilled) {
-            // Hide the checkout form and display a thank you message
-            document.querySelector('.appointments-section').innerHTML = `
-                <div class="thank-you-message">
-                    <p>Thank you for your purchase!</p>
-                    <p>Your order is being processed.</p>
-                    <button onclick="goBackToCart()">Go Back to Cart</button>
-                </div>
-            `;
-
-           
-            localStorage.removeItem('cart.php'); 
-
-
-        } else {
-            // If not all fields are filled, show the error message
-            error.style.color = "red";
+            $conn->commit();
+            unset($_SESSION['cart']);
+            flash('success', 'Thank you! Your reservation is confirmed. We will call you within one working day to arrange collection.');
+            redirect('profile.php#orders');
+        } catch (RuntimeException $e) {
+            $conn->rollback();
+            $errors['form'] = $e->getMessage() . ' Please review your cart.';
+        } catch (mysqli_sql_exception $e) {
+            $conn->rollback();
+            error_log('Checkout failed: ' . $e->getMessage());
+            $errors['form'] = 'We could not place your order. Please try again.';
         }
     }
+}
 
-    function goBackToCart() {
-        
-        // Redirect the user back to the cart page
-        window.location.href = '/cart.php'; // Adjust this to your cart URL
-    }
+$pageTitle = 'Checkout';
+require __DIR__ . '/includes/layout/header.php';
+?>
 
-            </script>
-          
-</body>
+<section class="page-header">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="<?= url('index.php') ?>">Home</a><?= icon('chevron-right', 'icon-sm') ?><a href="<?= url('cart.php') ?>">Cart</a><?= icon('chevron-right', 'icon-sm') ?><span>Checkout</span></nav>
+    <h1>Checkout</h1>
+    <p>Confirm your details to reserve. You pay at the showroom when you collect.</p>
+  </div>
+</section>
 
-<?php require_once './includes/footer.php'; ?>
+<section class="section-sm">
+  <div class="container">
+    <?php if (!empty($errors['form'])): ?>
+      <div class="alert alert-error" style="margin-bottom:20px"><?= icon('alert') ?><div><?= e($errors['form']) ?></div></div>
+    <?php endif; ?>
+    <form class="two-col" method="post" action="<?= url('checkout.php') ?>" novalidate>
+      <?= csrf_field() ?>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>1. Your details</h2></div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="field">
+                <label>Name</label>
+                <input class="input" value="<?= e($user['customer_fname']) ?>" disabled>
+              </div>
+              <div class="field">
+                <label>Email</label>
+                <input class="input" value="<?= e($user['customer_email']) ?>" disabled>
+              </div>
+              <div class="field span-2">
+                <label for="phone">Phone</label>
+                <input class="input" id="phone" name="phone" type="tel" autocomplete="tel" value="<?= e($form['phone']) ?>" required>
+                <?php if (!empty($errors['phone'])): ?><span class="hint" style="color:var(--danger)"><?= e($errors['phone']) ?></span><?php endif; ?>
+              </div>
+              <div class="field span-2">
+                <label for="address">Address</label>
+                <textarea class="textarea" id="address" name="address" rows="3" autocomplete="street-address" required><?= e($form['address']) ?></textarea>
+                <?php if (!empty($errors['address'])): ?><span class="hint" style="color:var(--danger)"><?= e($errors['address']) ?></span><?php endif; ?>
+              </div>
+            </div>
+            <p class="small muted" style="margin:12px 0 0">Not you? <a href="<?= url('logout.php') ?>">Sign out</a></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>2. Collection and payment</h2></div>
+          <div class="card-body stack">
+            <div class="contact-item">
+              <div class="feature-icon"><?= icon('pin') ?></div>
+              <div><strong>Collect from our showroom</strong><span><?= e($site['address']) ?> &middot; <?= e($site['hours']) ?></span></div>
+            </div>
+            <div class="contact-item">
+              <div class="feature-icon"><?= icon('receipt') ?></div>
+              <div><strong>Pay on collection</strong><span>Bank transfer, card or finance. No payment is taken online.</span></div>
+            </div>
+            <label class="check"><input type="checkbox" name="agree" value="1" <?= !empty($_POST['agree']) ? 'checked' : '' ?>>I understand this reserves the car and payment is due at collection.</label>
+            <?php if (!empty($errors['agree'])): ?><span class="hint" style="color:var(--danger)"><?= e($errors['agree']) ?></span><?php endif; ?>
+          </div>
+        </div>
+      </div>
+
+      <aside class="summary card">
+        <div class="card-body">
+          <h2 style="font-size:1.15rem">Your order</h2>
+          <?php foreach ($items as $item): $car = $item['car']; ?>
+            <div class="summary-row" style="gap:12px">
+              <span><?= e($car['product_title']) ?><?= $item['qty'] > 1 ? ' &times; ' . $item['qty'] : '' ?></span>
+              <span class="nowrap"><?= money($item['line_total']) ?></span>
+            </div>
+          <?php endforeach; ?>
+          <div class="summary-row"><span>Registration and handover</span><span>Free</span></div>
+          <div class="summary-row total"><span>Total due at collection</span><span><?= money($total) ?></span></div>
+          <button class="btn btn-primary btn-lg btn-block" style="margin-top:18px" type="submit"><?= icon('lock') ?>Reserve now</button>
+          <a class="btn btn-ghost btn-block" style="margin-top:8px" href="<?= url('cart.php') ?>">Back to cart</a>
+        </div>
+      </aside>
+    </form>
+  </div>
+</section>
+
+<?php require __DIR__ . '/includes/layout/footer.php'; ?>

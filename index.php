@@ -1,397 +1,175 @@
 <?php
-include_once('./includes/headerNav.php');
-// Get categories
-$categories = get_categories();
-$Car = get_Car_category();
-// Get all new arrivals
-$new_arrivals1 = get_new_arrivals();
-$new_arrivals2 = get_new_arrivals();
-// Get trending products
-$trending_products1 = get_trending_products();
-$trending_products2 = get_trending_products();
-// Get top rated products
-$top_rated_products1 = get_top_rated_products();
-$top_rated_products2 = get_top_rated_products();
+require __DIR__ . '/includes/bootstrap.php';
+
+$activeNav = 'home';
+$pageDescription = $site['name'] . ': browse inspected new and pre-owned Toyota, Honda, BMW, Mercedes-Benz and Suzuki cars with clear prices.';
+
+$stats = inventory_stats();
+$latest = latest_cars(8);
+$deals = deal_cars(4);
+$brands = brand_summaries();
+$heroImage = is_file(__DIR__ . '/admin/upload/bmwx5.jpg') ? url('admin/upload/bmwx5.jpg') : ($latest ? car_image_url($latest[0]['product_img']) : url('images/car-placeholder.svg'));
+
+require __DIR__ . '/includes/layout/header.php';
 ?>
-<div class="overlay" data-overlay></div>
-<!--
-    - HEADER
-  -->
 
-<header>
-  <!-- top head action, search etc in php -->
-  <!-- inc/topheadactions.php -->
-  <?php require_once './includes/topheadactions.php'; ?>
-  <!-- desktop navigation -->
-  <!-- inc/desktopnav.php -->
-  <?php require_once './includes/desktopnav.php' ?>
-  <!-- mobile nav in php -->
-  <!-- inc/mobilenav.php -->
-  <?php require_once './includes/mobilenav.php'; ?>
-</header>
-<main>
-  <!--
-      - PRODUCT
-    -->
-  <div class="product-container">
-    <div class="container">
-      <!--
-          - SIDEBAR
-        -->
-      <!-- adding side bar php page -->
-      <?php require_once './includes/categorysidebar.php' ?>
-      <div class="product-box">
-        <!--
-            - PRODUCT MINIMAL
-          -->
-        <div class="product-minimal">
-          <div class="product-showcase">
-            <h2 class="title">New Arrivals</h2>
-
-            <div class="showcase-wrapper has-scrollbar">
-              <!-- new arrival container 1 -->
-
-              <div class="showcase-container">
-                <!-- get element from table with id less than 4 -->
-                <?php
-                $itemID;
-                $counter = 0;
-                while ($row1 = mysqli_fetch_assoc($new_arrivals1)) {
-                  // prints 4 items and then break out
-                  if ($counter == 4) {
-                    break;
-                  }
-
-                ?>
-                  <div class="showcase">
-                    <a href="./viewdetail.php?id=<?php echo $row1['product_id'] ?>&category=<?php echo $row1['category_id'] ?>" class="showcase-img-box">
-                      <img src="./admin/upload/<?php echo $row1['product_img']; ?>" alt="relaxed short full sleeve t-shirt" width="70" class="showcase-img" />
-                    </a>
-
-                    <div class="showcase-content">
-                      <a href="./viewdetail.php?id=<?php echo $row1['product_id'] ?>&category=<?php echo $row1['category_id'] ?>">
-                        <h4 class="showcase-title">
-                          <?php echo $row1['product_title']; ?>
-                        </h4>
-                      </a>
-
-                      <a href="./viewdetail.php?id=<?php echo $row1['product_id'] ?>&category=<?php echo $row1['category_id'] ?>" class="showcase-category">
-                        <?php echo "New Arrival!"; ?>
-                      </a>
-
-                      <div class="price-box">
-                        <p class="price">$<?php echo $row1['product_price']; ?></p>
-                        <del>$<?php echo $row1['discounted_price']; ?></del>
-                      </div>
-                    </div>
-                  </div>
-                <?php
-                  $itemID = $row1['product_id'];
-                  $counter += 1;
-                }
-                ?>
-
-
-              </div>
-              <!--  -->
-              <!-- new arrival container 2 -->
-              <div class="showcase-container">
-                <!-- get element from table with id greaer than 4 -->
-                <?php
-                // $itemID = 4;
-                $counter = 0;
-                while ($row2 = mysqli_fetch_assoc($new_arrivals2)) {
-                  // breaks after printing 4 items
-                  if ($counter == 4) {
-                    break;
-                  }
-                  if ($row2['product_id'] > $itemID) {
-
-                ?>
-                    <div class="showcase">
-                      <a href="./viewdetail.php?id=<?php echo $row2['product_id'] ?>&category=<?php echo $row2['category_id'] ?>" class="showcase-img-box">
-                        <img src="./admin/upload/<?php echo $row2['product_img']; ?>" alt="men yarn fleece full-zip jacket" class="showcase-img" width="70" />
-                      </a>
-
-                      <div class="showcase-content">
-                        <a href="./viewdetail.php?id=<?php echo $row2['product_id'] ?>&category=<?php echo $row2['category_id'] ?>">
-                          <h4 class="showcase-title">
-                            <?php echo $row2['product_title']; ?>
-                          </h4>
-                        </a>
-
-                        <a href="./viewdetail.php?id=<?php echo $row2['product_id'] ?>&category=<?php echo $row2['category_id'] ?>" class="showcase-category">
-                          <?php echo "New Arrival!"; ?>
-                        </a>
-
-                        <div class="price-box">
-                          <p class="price">
-                            $<?php echo $row2['product_price']; ?>
-                          </p>
-                          <del>
-                            $<?php echo $row2['discounted_price']; ?>
-                          </del>
-                        </div>
-                      </div>
-                    </div>
-
-                <?php
-                    $counter += 1;
-                  }
-                }
-                ?>
-                <!--  -->
-              </div>
-            </div>
-          </div>
-          <!-- Trending Items -->
-          <div class="product-showcase">
-            <h2 class="title">Trending</h2>
-            <div class="showcase-wrapper has-scrollbar">
-              <!-- get data from trending table in db -->
-              <!-- trending container 1 -->
-              <div class="showcase-container">
-                <!-- get element from table with id less than 4 -->
-                <?php
-                $itemID;
-                $counter = 0;
-                while ($row1 = mysqli_fetch_assoc($trending_products1)) {
-                  // prints 4 items and then break out
-                  if ($counter == 4) {
-                    break;
-                  }
-
-                ?>
-                  <div class="showcase">
-                    <a href="./viewdetail.php?id=<?php echo $row1['product_id'] ?>&category=<?php echo $row1['category_id'] ?>" class="showcase-img-box">
-                      <img src="./admin/upload/<?php echo $row1['product_img']; ?>" alt="Treding products image" width="70" class="showcase-img" />
-                    </a>
-
-                    <div class="showcase-content">
-                      <a href="./viewdetail.php?id=<?php echo $row1['product_id'] ?>&category=<?php echo $row1['category_id'] ?>">
-                        <h4 class="showcase-title">
-                          <?php echo $row1['product_title']; ?>
-                        </h4>
-                      </a>
-
-                      <a href="./viewdetail.php?id=<?php echo $row1['product_id'] ?>&category=<?php echo $row1['category_id'] ?>" class="showcase-category">
-                        <?php echo "Trending Now!"; ?>
-                      </a>
-
-                      <div class="price-box">
-                        <p class="price">$<?php echo $row1['product_price']; ?></p>
-                        <del>$<?php echo $row1['discounted_price']; ?></del>
-                      </div>
-                    </div>
-                  </div>
-                <?php
-                  $itemID = $row1['product_id'];
-                  $counter += 1;
-                }
-                ?>
-              </div>
-              <!-- trending container 2 -->
-              <div class="showcase-container">
-                <!-- get element from table with id greaer than 4 -->
-                <?php
-                // $itemID = 4;
-                $counter = 0;
-                while ($row2 = mysqli_fetch_assoc($trending_products2)) {
-                  // breaks after printing 4 items
-                  if ($counter == 4) {
-                    break;
-                  }
-                  if ($row2['product_id'] > $itemID) {
-                ?>
-                    <div class="showcase">
-                      <a href="./viewdetail.php?id=<?php echo $row2['product_id'] ?>&category=<?php echo $row2['category_id'] ?>" class="showcase-img-box">
-                        <img src="./admin/upload/<?php echo $row2['product_img']; ?>" alt="trending product image" class="showcase-img" width="70" />
-                      </a>
-                      <div class="showcase-content">
-                        <a href="./viewdetail.php?id=<?php echo $row2['product_id'] ?>&category=<?php echo $row2['category_id'] ?>">
-                          <h4 class="showcase-title">
-                            <?php echo $row2['product_title']; ?>
-                          </h4>
-                        </a>
-                        <a href="./viewdetail.php?id=<?php echo $row2['product_id'] ?>&category=<?php echo $row2['category_id'] ?>" class="showcase-category">
-                          <?php echo "Trending Now!"; ?>
-                        </a>
-                        <div class="price-box">
-                          <p class="price">
-                            $<?php echo $row2['product_price']; ?>
-                          </p>
-                          <del>
-                            $<?php echo $row2['discounted_price']; ?>
-                          </del>
-                        </div>
-                      </div>
-                    </div>
-
-                <?php
-                    $counter += 1;
-                  }
-                }
-                ?>
-              </div>
-            </div>
-          </div>
-
-          <div class="product-showcase">
-            <h2 class="title">Top Rated</h2>
-            <!-- Load data from top rated table -->
-            <div class="showcase-wrapper has-scrollbar">
-              <!-- top rated container 1 -->
-              <div class="showcase-container">
-                <!-- get element from table with id less than 4 -->
-                <?php
-                $itemID;
-                $counter = 0;
-                while ($row1 = mysqli_fetch_assoc($top_rated_products1)) {
-                  // prints 4 items and then break out
-                  if ($counter == 4) {
-                    break;
-                  }
-
-                ?>
-                  <div class="showcase">
-                    <a href="./viewdetail.php?id=<?php echo $row1['product_id'] ?>&category=<?php echo $row1['category_id'] ?>" class="showcase-img-box">
-                      <img src="./admin/upload/<?php echo $row1['product_img']; ?>" alt="relaxed short full sleeve t-shirt" width="70" class="showcase-img" />
-                    </a>
-
-                    <div class="showcase-content">
-                      <a href="./viewdetail.php?id=<?php echo $row1['product_id'] ?>&category=<?php echo $row1['category_id'] ?>">
-                        <h4 class="showcase-title">
-                          <?php echo $row1['product_title']; ?>
-                        </h4>
-                      </a>
-
-                      <a href="./viewdetail.php?id=<?php echo $row1['product_id'] ?>&category=<?php echo $row1['category_id'] ?>" class="showcase-category">
-                        <?php echo "Top Rated!"; ?>
-                      </a>
-
-                      <div class="price-box">
-                        <p class="price">$<?php echo $row1['product_price']; ?></p>
-                        <del>$<?php echo $row1['discounted_price']; ?></del>
-                      </div>
-                    </div>
-                  </div>
-                <?php
-                  $itemID = $row1['product_id'];
-                  $counter += 1;
-                }
-                ?>
-
-
-              </div>
-              <!-- top rated conatiner 2 -->
-              <div class="showcase-container">
-                <!-- get element from table with id greaer than 4 -->
-                <?php
-                // $itemID = 4;
-                $counter = 0;
-                while ($row2 = mysqli_fetch_assoc($top_rated_products2)) {
-                  // breaks after printing 4 items
-                  if ($counter == 4) {
-                    break;
-                  }
-                  if ($row2['product_id'] > $itemID) {
-
-                ?>
-                    <div class="showcase">
-                      <a href="./viewdetail.php?id=<?php echo $row2['product_id'] ?>&category=<?php echo $row2['category_id'] ?>" class="showcase-img-box">
-                        <img src="./admin/upload/<?php echo $row2['product_img']; ?>" alt="trending product image" class="showcase-img" width="70" />
-                      </a>
-
-                      <div class="showcase-content">
-                        <a href="./viewdetail.php?id=<?php echo $row2['product_id'] ?>&category=<?php echo $row2['category_id'] ?>">
-                          <h4 class="showcase-title">
-                            <?php echo $row2['product_title']; ?>
-                          </h4>
-                        </a>
-
-                        <a href="./viewdetail.php?id=<?php echo $row2['product_id'] ?>&category=<?php echo $row2['category_id'] ?>" class="showcase-category">
-                          <?php echo "Top Rated!"; ?>
-                        </a>
-
-                        <div class="price-box">
-                          <p class="price">
-                            $<?php echo $row2['product_price']; ?>
-                          </p>
-                          <del>
-                            $<?php echo $row2['discounted_price']; ?>
-                          </del>
-                        </div>
-                      </div>
-                    </div>
-
-                <?php
-                    $counter += 1;
-                  }
-                }
-                ?>
-
-                <!--  -->
-              </div>
-              <!--  -->
-            </div>
-          </div>
-        </div>
-        <!--
-            - SERVICE
-          -->
-        <div class="service">
-          <h2 class="title">Our Services</h2>
-
-          <div class="service-container">
-            <a href="#" class="service-item">
-              <div class="service-icon">
-                <ion-icon name="boat-outline"></ion-icon>
-              </div>
-
-              <div class="service-content">
-                <h3 class="service-title">Worldwide Delivery</h3>
-                <p class="service-desc">For Order Over $100</p>
-              </div>
-            </a>
-
-            <a href="#" class="service-item">
-              <div class="service-icon">
-                <ion-icon name="rocket-outline"></ion-icon>
-              </div>
-
-              <div class="service-content">
-                <h3 class="service-title">Next Day delivery</h3>
-                <p class="service-desc">Bangkok Orders Only</p>
-              </div>
-            </a>
-
-            <a href="#" class="service-item">
-              <div class="service-icon">
-                <ion-icon name="call-outline"></ion-icon>
-              </div>
-
-              <div class="service-content">
-                <h3 class="service-title">Best Online Support</h3>
-                <p class="service-desc">Hours: 8AM - 11PM</p>
-              </div>
-            </a>
-
-            <a href="#" class="service-item">
-              <div class="service-icon">
-                <ion-icon name="arrow-undo-outline"></ion-icon>
-              </div>
-
-              <div class="service-content">
-                <h3 class="service-title">Return Policy</h3>
-                <p class="service-desc">Easy & Free Return</p>
-              </div>
-            </a>
-            </a>
-          </div>
-        </div>
+<section class="hero">
+  <div class="container">
+    <div>
+      <span class="eyebrow"><?= icon('sparkle', 'icon-sm') ?>New and pre-owned cars</span>
+      <h1>Find the car that fits <em>your life</em>, not the other way around.</h1>
+      <p class="hero-lead">Every car on <?= e($site['name']) ?> is inspected, clearly priced and ready to drive away. Browse online, reserve in minutes, collect from our showroom.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="<?= url('cars.php') ?>">Browse all cars <?= icon('arrow-right') ?></a>
+        <a class="btn btn-outline btn-lg" href="<?= url('contact.php') ?>">Book a test drive</a>
+      </div>
+      <div class="hero-stats">
+        <div><strong><?= (int) $stats['cars'] ?>+</strong><span>Cars in stock</span></div>
+        <div><strong><?= (int) $stats['brands'] ?></strong><span>Trusted brands</span></div>
+        <div><strong><?= $stats['min_price'] ? money($stats['min_price']) : '-' ?></strong><span>Starting price</span></div>
       </div>
     </div>
+    <div class="hero-art">
+      <img src="<?= $heroImage ?>" alt="A white SUV from our current stock" width="900" height="560">
+    </div>
   </div>
-</main>
+</section>
 
-<?php require_once './includes/footer.php'; ?>
+<div class="container finder">
+  <form action="<?= url('cars.php') ?>" method="get" aria-label="Find a car">
+    <div class="field">
+      <label for="f-brand">Make</label>
+      <select class="select" id="f-brand" name="brand">
+        <option value="">Any make</option>
+        <?php foreach (BRANDS as $key => $label): ?><option value="<?= e($key) ?>"><?= e($label) ?></option><?php endforeach; ?>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-body">Body type</label>
+      <select class="select" id="f-body" name="body">
+        <option value="">Any body type</option>
+        <?php foreach (BODY_TYPES as $type): ?><option><?= e($type) ?></option><?php endforeach; ?>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-fuel">Fuel</label>
+      <select class="select" id="f-fuel" name="fuel">
+        <option value="">Any fuel</option>
+        <?php foreach (FUEL_TYPES as $type): ?><option><?= e($type) ?></option><?php endforeach; ?>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-max">Max price</label>
+      <select class="select" id="f-max" name="max_price">
+        <option value="">No limit</option>
+        <?php foreach ([15000, 20000, 30000, 40000, 50000, 75000, 100000] as $p): ?><option value="<?= $p ?>"><?= money($p) ?></option><?php endforeach; ?>
+      </select>
+    </div>
+    <button class="btn btn-primary btn-lg" type="submit"><?= icon('search') ?>Search</button>
+  </form>
+</div>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Shop by brand</span>
+        <h2 class="mb-0">The makes our customers love</h2>
+      </div>
+      <a class="btn btn-outline" href="<?= url('cars.php') ?>">View all cars <?= icon('arrow-right', 'icon-sm') ?></a>
+    </div>
+    <div class="brand-grid">
+      <?php foreach ($brands as $key => $brand): ?>
+        <a class="brand-tile" href="<?= url('cars.php?brand=' . $key) ?>">
+          <span class="brand-tile-media"><img src="<?= car_image_url($brand['image']) ?>" alt="" loading="lazy"></span>
+          <strong><?= e($brand['label']) ?></strong>
+          <span><?= $brand['count'] ?> <?= $brand['count'] === 1 ? 'car' : 'cars' ?> available</span>
+        </a>
+      <?php endforeach; ?>
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Just arrived</span>
+        <h2 class="mb-0">Latest additions</h2>
+      </div>
+      <a class="btn btn-ghost" href="<?= url('cars.php?sort=newest') ?>">See more <?= icon('arrow-right', 'icon-sm') ?></a>
+    </div>
+    <?php if ($latest): ?>
+      <div class="car-grid">
+        <?php foreach ($latest as $car) { include __DIR__ . '/includes/layout/car-card.php'; } ?>
+      </div>
+    <?php else: ?>
+      <div class="empty-state"><div class="empty-icon"><?= icon('car', 'icon-lg') ?></div><h2>New stock coming soon</h2><p>We are restocking the showroom. Check back shortly or get in touch.</p></div>
+    <?php endif; ?>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Browse by body type</span>
+        <h2 class="mb-0">What are you looking for?</h2>
+      </div>
+    </div>
+    <div class="chip-row">
+      <?php foreach (BODY_TYPES as $type): ?>
+        <a class="chip" href="<?= url('cars.php?body=' . urlencode($type)) ?>"><?= icon('car', 'icon-sm') ?><?= e($type) ?></a>
+      <?php endforeach; ?>
+      <a class="chip" href="<?= url('cars.php?fuel=Electric') ?>"><?= icon('sparkle', 'icon-sm') ?>Electric</a>
+      <a class="chip" href="<?= url('cars.php?fuel=Hybrid') ?>"><?= icon('fuel', 'icon-sm') ?>Hybrid</a>
+    </div>
+  </div>
+</section>
+
+<?php if ($deals): ?>
+<section class="section" style="padding-top:0">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Price drops</span>
+        <h2 class="mb-0">This month's best deals</h2>
+      </div>
+    </div>
+    <div class="car-grid">
+      <?php foreach ($deals as $car) { include __DIR__ . '/includes/layout/car-card.php'; } ?>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
+
+<section class="section" style="padding-top:0">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Why <?= e($site['name']) ?></span>
+        <h2 class="mb-0">Buying a car should feel this easy</h2>
+      </div>
+    </div>
+    <div class="features">
+      <div class="feature"><div class="feature-icon"><?= icon('shield') ?></div><h3>Inspected and certified</h3><p>Every used car passes a detailed multi-point inspection before it is listed.</p></div>
+      <div class="feature"><div class="feature-icon"><?= icon('tag') ?></div><h3>Clear, honest prices</h3><p>The price you see is the price you pay. No hidden fees at the showroom.</p></div>
+      <div class="feature"><div class="feature-icon"><?= icon('key') ?></div><h3>Reserve online</h3><p>Hold your car with an online order and collect it at a time that suits you.</p></div>
+      <div class="feature"><div class="feature-icon"><?= icon('chat') ?></div><h3>Real people to help</h3><p>Questions about a car or financing? Our team replies within one working day.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    <div class="cta-band">
+      <div>
+        <h2>Ready for a test drive?</h2>
+        <p>Tell us which car you like and when suits you. We will have it washed, charged and waiting.</p>
+      </div>
+      <a class="btn btn-primary btn-lg" href="<?= url('contact.php') ?>">Book a test drive <?= icon('arrow-right') ?></a>
+    </div>
+  </div>
+</section>
+
+<?php require __DIR__ . '/includes/layout/footer.php'; ?>

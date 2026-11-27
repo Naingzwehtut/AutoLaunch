@@ -1,140 +1,117 @@
-<?php include_once('./includes/headerNav.php'); ?>
+<?php
+require __DIR__ . '/includes/bootstrap.php';
 
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css"
-      integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65"
-      crossorigin="anonymous"
-    />
-    <title>Signup</title>
-    <style>
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      body {
-        display: flex;
-        flex-direction: column;
-        height: 100vh;
-        justify-content: center;
-        align-items: center;
-      }
-      .registeration-box {
-        width: 60%;
-        /* border: 1px solid red; */
-        padding: 15px;
-      }
-      .logo-box{
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        margin-bottom: 25px;
-      }
-      .signup-title {
-        text-align: center;
-        text-transform: uppercase;
-        margin: 10px;
-      }
-    </style>
-  </head>
-  <body>
+$next = safe_next($_GET['next'] ?? $_POST['next'] ?? null);
+if (current_user_id()) {
+    redirect($next);
+}
 
-    <div class="registeration-box">
-      <div class="logo-box">
-        <img
-          src="admin/upload/<?php echo $_SESSION['web-img']; ?>"
-          alt="logo"
-          width="200px"
-        />
-      </div>
-      <h1 class="signup-title">Sign Up Please</h1>
-    <hr>
-      <form action="includes/signup.inc.php" method="post"  class="row g-3">
-        <div class="col-md-6">
-          <label for="inputAddress2" class="form-label">Full Name</label>
-          <input
-            type="text"
-            class="form-control"
-            name="name"
-            required="required"
-            placeholder="Full Name..."
-          />
-        </div>
-        <div class="col-md-6">
-          <label for="inputAddress" class="form-label">Number</label>
-          <input
-            type="number"
-            class="form-control"
-            name="number"
-            required="required"
-            placeholder="+92 123 456 789 1"
-          />
-        </div>
-        <div class="col-md-6">
-          <label for="inputEmail4" class="form-label">Email</label>
-          <input 
-          type="email" 
-          class="form-control"
-          name="email"
-          placeholder="Email"
-          required="required"
-           />
-        </div>
-        <div class="col-md-6">
-          <label for="inputAddress" class="form-label">Address</label>
-          <input
-            type="text"
-            class="form-control"
-            name="address"
-            required="required"
-            placeholder="1234 Main St"
-          />
-        </div>
+$errors = [];
+$form = ['name' => '', 'email' => '', 'number' => '', 'address' => ''];
 
-        <div class="col-md-6">
-          <label for="inputPassword4" class="form-label">Password</label>
-          <input 
-            type="password"
-            class="form-control"
-            name="pwd"
-            placeholder="password"
-            required="required" />
-        </div>
-        <div class="col-md-6">
-          <label for="inputPassword4" class="form-label"
-            >Confirm Password</label
-          >
-          <input 
-          type="password" 
-          class="form-control" 
-          name="rpwd"
-          placeholder="Confirm Password"
-          required="required"
-          />
-        </div>
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf('signup.php');
+    foreach ($form as $key => $_) {
+        $form[$key] = trim((string) ($_POST[$key] ?? ''));
+    }
+    $pwd = (string) ($_POST['pwd'] ?? '');
+    $rpwd = (string) ($_POST['rpwd'] ?? '');
 
-        <div class="col-12">
-          <button 
-          type="submit" 
-          class="btn btn-danger"
-          name="submit"
-          >Register</button>
+    if (mb_strlen($form['name']) < 2) $errors['name'] = 'Enter your name.';
+    if (!filter_var($form['email'], FILTER_VALIDATE_EMAIL)) $errors['email'] = 'Enter a valid email address.';
+    if (strlen(preg_replace('/[^0-9]/', '', $form['number'])) < 7) $errors['number'] = 'Enter a valid phone number.';
+    if (mb_strlen($form['address']) < 5) $errors['address'] = 'Enter your address.';
+    if (strlen($pwd) < 8) $errors['pwd'] = 'Use at least 8 characters.';
+    if ($pwd !== $rpwd) $errors['rpwd'] = 'The passwords do not match.';
+
+    if (!$errors) {
+        $check = $conn->prepare("SELECT 1 FROM customer WHERE customer_email = ?");
+        $check->bind_param('s', $form['email']);
+        $check->execute();
+        if ($check->get_result()->fetch_row()) {
+            $errors['email'] = 'An account with this email already exists. Try signing in.';
+        }
+    }
+
+    if (!$errors) {
+        $hash = hash_customer_password($pwd);
+        $stmt = $conn->prepare("INSERT INTO customer (customer_fname, customer_email, customer_pwd, customer_phone, customer_address) VALUES (?, ?, ?, ?, ?)");
+        $stmt->bind_param('sssss', $form['name'], $form['email'], $hash, $form['number'], $form['address']);
+        $stmt->execute();
+        sign_in([
+            'customer_id' => $conn->insert_id,
+            'customer_role' => 'normal',
+            'customer_fname' => $form['name'],
+            'customer_email' => $form['email'],
+        ]);
+        flash('success', 'Your account is ready. Welcome to ' . $site['name'] . '!');
+        redirect($next);
+    }
+}
+
+function field_error(array $errors, string $key): string
+{
+    return isset($errors[$key]) ? '<span class="hint" style="color:var(--danger)">' . e($errors[$key]) . '</span>' : '';
+}
+
+$pageTitle = 'Create an account';
+require __DIR__ . '/includes/layout/header.php';
+?>
+
+<section class="auth">
+  <div class="auth-aside">
+    <span class="eyebrow" style="color:#8fb0ff">Join <?= e($site['name']) ?></span>
+    <h2>Reserve your next car in minutes.</h2>
+    <ul>
+      <li><?= icon('check-circle') ?>Free account, no obligation</li>
+      <li><?= icon('check-circle') ?>Reserve online, pay at collection</li>
+      <li><?= icon('check-circle') ?>All your orders in one place</li>
+    </ul>
+  </div>
+  <div class="auth-main">
+    <div class="auth-card">
+      <h1>Create your account</h1>
+      <p>It takes less than a minute.</p>
+      <form method="post" action="<?= url('signup.php') ?>" novalidate>
+        <?= csrf_field() ?>
+        <input type="hidden" name="next" value="<?= e($next) ?>">
+        <div class="field">
+          <label for="name">Full name</label>
+          <input class="input" id="name" name="name" autocomplete="name" required value="<?= e($form['name']) ?>">
+          <?= field_error($errors, 'name') ?>
         </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input class="input" id="email" name="email" type="email" autocomplete="email" required value="<?= e($form['email']) ?>">
+          <?= field_error($errors, 'email') ?>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="number">Phone</label>
+            <input class="input" id="number" name="number" type="tel" autocomplete="tel" required value="<?= e($form['number']) ?>">
+            <?= field_error($errors, 'number') ?>
+          </div>
+          <div class="field">
+            <label for="address">City / address</label>
+            <input class="input" id="address" name="address" autocomplete="street-address" required value="<?= e($form['address']) ?>">
+            <?= field_error($errors, 'address') ?>
+          </div>
+          <div class="field">
+            <label for="pwd">Password</label>
+            <input class="input" id="pwd" name="pwd" type="password" autocomplete="new-password" minlength="8" required>
+            <?= field_error($errors, 'pwd') ?: '<span class="hint">At least 8 characters</span>' ?>
+          </div>
+          <div class="field">
+            <label for="rpwd">Confirm password</label>
+            <input class="input" id="rpwd" name="rpwd" type="password" autocomplete="new-password" required>
+            <?= field_error($errors, 'rpwd') ?>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" type="submit" name="submit">Create account</button>
       </form>
+      <p class="auth-switch">Already have an account? <a href="<?= url('login.php') ?>">Sign in</a></p>
     </div>
+  </div>
+</section>
 
-
-    <!-- Script Tags -->
-<script src="./js/jquery.js" type="text/javascript"></script>
-<script src="./js/bootstrap.min.js" type="text/javascript"></script>
-
-  </body>
-</html>
+<?php require __DIR__ . '/includes/layout/footer.php'; ?>

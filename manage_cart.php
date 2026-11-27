@@ -1,30 +1,48 @@
 <?php
-            session_start();
-            if(isset($_POST['add_to_cart']))
-            {    
-         
-            if(isset($_SESSION['mycart']))
-            {
-               $item_id = array_column($_SESSION['mycart'],'product_id');
-               $item_check_id = in_array($_POST['product_id'],$item_id);
-               
-               if($item_check_id==true)
-               {
-                header('location:viewdetail.php?id='.$_POST['product_id'].'&category='.$_POST['product_category'].'');
+// Cart actions. Only product ids and quantities come from the browser;
+// prices and names are read from the database when the cart is shown.
+require __DIR__ . '/includes/bootstrap.php';
 
-               }else{
-                $count_card = count($_SESSION['mycart']);
-                $_SESSION['mycart'][$count_card]=array('name'=>$_POST['product_name'],'price'=>$_POST['product_price'],'product_id'=>$_POST['product_id'],'category'=>$_POST['product_category'],'product_qty'=>$_POST['product_qty'],'product_img'=>$_POST['product_img']);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect('cart.php');
+}
+require_csrf('cart.php');
 
-                header('location:viewdetail.php?id='.$_POST['product_id'].'&category='.$_POST['product_category'].'');
+$action = $_POST['action'] ?? '';
+$productId = (int) ($_POST['product_id'] ?? 0);
+$car = $productId ? find_car($productId) : null;
+$current = cart_raw()[$productId] ?? 0;
 
-               }
-            }else{
-              $_SESSION['mycart'][0]=array('name'=>$_POST['product_name'],'price'=>$_POST['product_price'],'product_id'=>$_POST['product_id'],'category'=>$_POST['product_category'],'product_qty'=>$_POST['product_qty'],'product_img'=>$_POST['product_img']);
-             
-              header('location:viewdetail.php?id='.$_POST['product_id'].'&category='.$_POST['product_category'].'');
-            }
+switch ($action) {
+    case 'add':
+        if (!$car || (int) $car['product_left'] <= 0) {
+            flash('error', 'Sorry, that car is no longer available.');
+            redirect('cars.php');
+        }
+        $qty = max(1, min(10, (int) ($_POST['qty'] ?? 1)));
+        cart_set($productId, min($current + $qty, (int) $car['product_left']));
+        flash('success', $car['product_title'] . ' was added to your cart.');
+        redirect('cart.php');
+        break;
 
-            }
+    case 'update':
+        if ($car) {
+            $qty = (int) ($_POST['qty'] ?? $current);
+            cart_set($productId, min($qty, (int) $car['product_left']));
+        }
+        redirect('cart.php');
+        break;
 
-             ?>
+    case 'remove':
+        cart_set($productId, 0);
+        flash('info', 'The car was removed from your cart.');
+        redirect('cart.php');
+        break;
+
+    case 'clear':
+        unset($_SESSION['cart']);
+        redirect('cart.php');
+        break;
+}
+
+redirect('cart.php');

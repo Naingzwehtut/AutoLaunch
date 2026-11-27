@@ -1,447 +1,167 @@
 <?php
-include_once('./includes/headerNav.php');
-//this restriction will secure the pages path injection
-if (!(isset($_SESSION['id']))) {
-  if (!headers_sent()) {
-    header("location:index.php?UnathorizedUser");
-  } else {
-    echo '<script>window.location.href = "index.php?UnathorizedUser";</script>';
-  }
-  exit;
+require __DIR__ . '/includes/bootstrap.php';
+
+require_login('profile.php');
+$user = current_user();
+if (!$user) {
+    redirect('logout.php');
 }
-$customer_id = (int) $_SESSION['id'];
-$stmt8 = $conn->prepare("SELECT * FROM customer WHERE customer_id = ?");
-$stmt8->bind_param('i', $customer_id);
-$stmt8->execute();
-$result8 = $stmt8->get_result();
-$row8 = $result8->fetch_assoc();
-$_SESSION['customer_name'] = $row8['customer_fname'];
-$_SESSION['customer_email'] = $row8['customer_email'];
-$_SESSION['customer_phone'] = $row8['customer_phone'];
-$_SESSION['customer_address'] = $row8['customer_address'];
-// $conn->close();
-// SQL to get the products ordered by the user
-$sql_orders = "SELECT 
-o.order_id, 
-o.product_name, 
-o.order_date, 
-o.quantity, 
-o.total_price
-FROM 
-orders o
-JOIN 
-products p ON o.product_name = p.product_title
-WHERE
-o.user_id = ?
-ORDER BY
-o.order_date DESC;";
-$stmt_orders = $conn->prepare($sql_orders);
-$stmt_orders->bind_param('i', $customer_id);
-$stmt_orders->execute();
-$orders_result = $stmt_orders->get_result();
-$conn->close();
+$userId = (int) $user['customer_id'];
+$errors = [];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf('profile.php');
+    $action = $_POST['action'] ?? '';
+
+    if ($action === 'details') {
+        $name = trim((string) ($_POST['name'] ?? ''));
+        $email = trim((string) ($_POST['email'] ?? ''));
+        $phone = trim((string) ($_POST['phone'] ?? ''));
+        $address = trim((string) ($_POST['address'] ?? ''));
+        if (mb_strlen($name) < 2) $errors['name'] = 'Enter your name.';
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $errors['email'] = 'Enter a valid email address.';
+        if (!$errors) {
+            $check = $conn->prepare("SELECT 1 FROM customer WHERE customer_email = ? AND customer_id <> ?");
+            $check->bind_param('si', $email, $userId);
+            $check->execute();
+            if ($check->get_result()->fetch_row()) $errors['email'] = 'Another account already uses this email.';
+        }
+        if (!$errors) {
+            $stmt = $conn->prepare("UPDATE customer SET customer_fname = ?, customer_email = ?, customer_phone = ?, customer_address = ? WHERE customer_id = ?");
+            $stmt->bind_param('ssssi', $name, $email, $phone, $address, $userId);
+            $stmt->execute();
+            $_SESSION['customer_name'] = $name;
+            $_SESSION['customer_email'] = $email;
+            flash('success', 'Your details were saved.');
+            redirect('profile.php');
+        }
+    }
+
+    if ($action === 'password') {
+        $stmt = $conn->prepare("SELECT customer_pwd FROM customer WHERE customer_id = ?");
+        $stmt->bind_param('i', $userId);
+        $stmt->execute();
+        $stored = $stmt->get_result()->fetch_row()[0];
+        $new = (string) ($_POST['new_password'] ?? '');
+        if (!verify_customer_password($conn, $userId, (string) ($_POST['current_password'] ?? ''), $stored)) {
+            $errors['current_password'] = 'Your current password is not correct.';
+        } elseif (strlen($new) < 8) {
+            $errors['new_password'] = 'Use at least 8 characters.';
+        } elseif ($new !== ($_POST['confirm_password'] ?? '')) {
+            $errors['confirm_password'] = 'The passwords do not match.';
+        } else {
+            store_customer_password($conn, $userId, $new);
+            flash('success', 'Your password was changed.');
+            redirect('profile.php#password');
+        }
+    }
+}
+
+$orders = $conn->prepare("SELECT order_id, product_name, product_price, quantity, total_price, order_date FROM orders WHERE user_id = ? ORDER BY order_date DESC, order_id DESC");
+$orders->bind_param('i', $userId);
+$orders->execute();
+$orders = $orders->get_result()->fetch_all(MYSQLI_ASSOC);
+$orderTotal = array_sum(array_column($orders, 'total_price'));
+
+function err(array $errors, string $key): string
+{
+    return isset($errors[$key]) ? '<span class="hint" style="color:var(--danger)">' . e($errors[$key]) . '</span>' : '';
+}
+
+$pageTitle = 'My account';
+require __DIR__ . '/includes/layout/header.php';
 ?>
 
-<head>
-  <link
-    rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css"
-    integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65"
-    crossorigin="anonymous" />
-  <title>Profile</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+<section class="page-header">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="<?= url('index.php') ?>">Home</a><?= icon('chevron-right', 'icon-sm') ?><span>My account</span></nav>
+    <h1>Hello, <?= e(strtok($user['customer_fname'], ' ')) ?></h1>
+    <p>Manage your details and see your reservations.</p>
+  </div>
+</section>
 
-    .card-container {
-      margin-top: 25px;
-      background: #f9f9f9;
-      width: 100%;
-      padding: 50px;
-      border-radius: 16px;
-      border: 1px solid #a3a3a3;
-    }
-
-    .edit-container {
-      border: none;
-      height: 40%;
-      color: rgb(32, 69, 32);
-      display: flex;
-      /* align-items:center; */
-      justify-content: center;
-    }
-
-    #edit {
-      margin-left: 5%;
-      background: aliceblue;
-      height: 200px;
-      width: 25%;
-      overflow: hidden;
-    }
-
-    h1 {
-      text-align: center;
-      text-transform: uppercase;
-    }
-
-    #role {
-      color: orange;
-    }
-
-    h4 {
-      text-decoration: underline;
-      color: dark;
-    }
-
-    h4 a {
-      text-alignment: center;
-      color: blue
-    }
-
-    #admin {
-      text-decoration: none;
-      font-weight: bold;
-    }
-
-    .profile_edit {
-      display: none;
-    }
-
-    .address_edit {
-      display: none;
-    }
-
-    .contact_edit {
-      display: none;
-    }
-
-    .show {
-      display: inline;
-    }
-
-    @media (max-width: 500px) {
-      .edit-container {
-        width: 100%;
-        border: none;
-        color: rgb(32, 69, 32);
-        text-align: center;
-        flex-direction: column;
-      }
-
-      #edit {
-        height: 100%;
-        margin-bottom: 5%;
-        background: aliceblue;
-        width: 85%;
-      }
-
-      marquee {
-        width: 40%;
-      }
-    }
-  </style>
-</head>
-<header>
-  <!-- top head action, search etc in php -->
-  <!-- inc/topheadactions.php -->
-  <?php require_once './includes/topheadactions.php'; ?>
-  <!-- desktop navigation -->
-  <!-- inc/desktopnav.php -->
-  <?php require_once './includes/desktopnav.php' ?>
-  <!-- mobile nav in php -->
-  <!-- inc/mobilenav.php -->
-  <?php require_once './includes/mobilenav.php'; ?>
-
-</header>
-<hr>
-
-<h1>
-  Hello,
-  <span id="role">
-    <?php echo ($_SESSION['customer_role'] == 'admin') ? 'Admin' : $_SESSION['customer_name']; ?>
-  </span>
-  welcome to your profile
-</h1>
-<h1>Manage Your Account</h1>
-
-
-<!-- profile setup -->
-<div class="container text-center card-container">
-  <div class="row" style="gap: 25px">
-    <div class="col d-flex justify-content-center">
-      <!-- Card Start -->
-      <div class="card" style="width: 18rem">
-        <div class="card-body">
-          <h5 class="card-title">PROFILE</h5>
-
-          <!-- user edit button -->
-          <div style="" class="col">
-            <a class="btn btn-danger" href="#/profile/edit" id="edit_link1">Edit</a>
-          </div>
-
-          <!-- user edit -->
-          <div class="profile_edit">
-            <form action="<?php echo $_SERVER['PHP_SELF']; ?> " method="post">
-              <br />
-              <br />
-              <div class="row mb-3">
-                <!-- <label for="inputEmail3" class="col-sm-2 col-form-label">Email</label> -->
-                <div class="col-sm-12">
-                  <input
-                    type="text"
-                    name="name"
-                    id=""
-                    class="form-control"
-                    placeholder="New Name..." />
-                </div>
-              </div>
-              <div class="row mb-3">
-                <!-- <label for="inputPassword3" class="col-sm-2 col-form-label"
-          >Password</label
-        > -->
-                <div class="col-sm-12">
-                  <input
-                    type="email"
-                    name="email"
-                    id=""
-                    class="form-control"
-                    placeholder="New Eamil..." />
-                </div>
-
-                <!-- Save button -->
-                <br />
-                <br />
-                <div
-                  style="float: left"
-                  class="col">
-                  <button
-                    type="submit"
-                    name="save"
-                    class="btn btn-danger">
-                    Save
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-          <!-- end user edit -->
-
-          <p class="card-text">
-            <?php echo $_SESSION['customer_name'] . " " . "(" . $_SESSION['customer_role'] . ")"  ?>
-          </p>
-          <p class="card-text">
-            <?php echo $_SESSION['customer_email']  ?>
-          </p>
-          <?php
-          if ($_SESSION['customer_role'] == 'admin') {
-          ?>
-            <a
-              id='admin'
-              href='admin/login.php'
-              class="btn btn-danger">
-              Visit Admin Panel
-            </a>
-
-          <?php }     ?>
-        </div>
+<section class="section-sm">
+  <div class="container account">
+    <aside class="card">
+      <div class="account-user">
+        <span class="avatar"><?= e(mb_strtoupper(mb_substr($user['customer_fname'], 0, 1))) ?></span>
+        <div><strong><?= e($user['customer_fname']) ?></strong><span><?= e($user['customer_email']) ?></span></div>
       </div>
-      <!-- Card End -->
-    </div>
+      <nav class="account-nav">
+        <a href="#orders" class="is-active"><?= icon('receipt') ?>My orders</a>
+        <a href="#details"><?= icon('user') ?>Profile details</a>
+        <a href="#password"><?= icon('lock') ?>Password</a>
+        <?php if (is_admin()): ?><a href="<?= url('admin/index.php') ?>"><?= icon('dashboard') ?>Admin panel</a><?php endif; ?>
+        <a href="<?= url('logout.php') ?>"><?= icon('logout') ?>Sign out</a>
+      </nav>
+    </aside>
 
-    <!-- New Col -->
-    <div class="col d-flex justify-content-center">
-      <!-- Card Start -->
-      <div class="card" style="width: 18rem">
-        <div class="card-body">
-          <h5 class="card-title">Address Book</h5>
-          <a
-            href="#/address/edit"
-            id="edit_link2"
-            class="btn btn-danger">
-            Edit
-          </a>
-
-          <!-- adress book form -->
-          <!-- user edit -->
-          <div class="address_edit ">
-            <form action="<?php echo $_SERVER['PHP_SELF']; ?> " method="post">
-              <br />
-              <br />
-              <div class="row mb-3">
-                <!-- <label for="inputEmail3" class="col-sm-2 col-form-label">Email</label> -->
-                <div class="col-sm-12">
-                  <input
-                    type="text"
-                    name="address"
-                    id=""
-                    class="form-control"
-                    placeholder="New Address..." />
-                </div>
-              </div>
-              <div class="row mb-3">
-                <!-- Save button -->
-                <br />
-                <br />
-                <div style="float: left" class="col">
-                  <button
-                    type="submit"
-                    name="save"
-                    class="btn btn-danger">
-                    Save
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-          <!-- end of address book form -->
-          <p class="card-text">
-            <?php echo $_SESSION['customer_address']  ?>
-          </p>
+    <div class="stack">
+      <div class="card" id="orders">
+        <div class="card-head">
+          <h2>My orders</h2>
+          <?php if ($orders): ?><span class="muted small"><?= count($orders) ?> <?= count($orders) === 1 ? 'item' : 'items' ?> &middot; <?= money($orderTotal) ?></span><?php endif; ?>
         </div>
-      </div>
-      <!-- Card End -->
-    </div>
-
-    <!-- New Col -->
-    <div class="col d-flex justify-content-center">
-      <!-- Card Start -->
-      <div class="card" style="width: 18rem">
-        <div class="card-body">
-          <h5 class="card-title">Contact Book</h5>
-          <a
-            href="#/contact/edit"
-            id="edit_link3"
-            class="btn btn-danger">
-            Edit
-          </a>
-
-          <!-- adress book form -->
-          <!-- user edit -->
-          <div class="contact_edit ">
-
-            <form action="<?php echo $_SERVER['PHP_SELF']; ?> " method="post">
-              <br />
-              <br />
-              <div class="row mb-3">
-                <!-- <label for="inputEmail3" class="col-sm-2 col-form-label">Email</label> -->
-                <div class="col-sm-12">
-                  <input
-                    type="number"
-                    name="number"
-                    id=""
-                    class="form-control"
-                    placeholder="New Number..." />
-                </div>
-              </div>
-              <div class="row mb-3">
-                <!-- Save button -->
-                <br />
-                <br />
-                <div style="float: left" class="col">
-                  <button
-                    type="submit"
-                    name="save"
-                    class="btn btn-danger">
-                    Save
-                  </button>
-                </div>
-              </div>
-            </form>
+        <?php if ($orders): ?>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Order</th><th>Car</th><th>Qty</th><th class="text-right">Total</th><th>Date</th><th>Status</th></tr></thead>
+              <tbody>
+                <?php foreach ($orders as $o): ?>
+                  <tr>
+                    <td class="muted">#<?= (int) $o['order_id'] ?></td>
+                    <td class="cell-title"><?= e($o['product_name']) ?></td>
+                    <td><?= (int) $o['quantity'] ?></td>
+                    <td class="text-right nowrap"><?= money($o['total_price']) ?></td>
+                    <td class="nowrap"><?= e(date('j M Y', strtotime($o['order_date']))) ?></td>
+                    <td><span class="badge badge-brand"><span class="dot"></span>Reserved</span></td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
           </div>
-
-          <!-- end of address book form -->
-          <p class="card-text">
-            <?php echo $_SESSION['customer_phone']  ?>
-          </p>
-        </div>
-        <!-- Card End -->
+        <?php else: ?>
+          <div class="card-body">
+            <div class="empty-state" style="border:0;padding:24px">
+              <div class="empty-icon"><?= icon('receipt', 'icon-lg') ?></div>
+              <h2>No orders yet</h2>
+              <p>Cars you reserve will show up here.</p>
+              <a class="btn btn-primary" href="<?= url('cars.php') ?>">Browse cars</a>
+            </div>
+          </div>
+        <?php endif; ?>
       </div>
-      <!-- Col End -->
 
+      <form class="card" id="details" method="post" action="<?= url('profile.php') ?>#details" novalidate>
+        <div class="card-head"><h2>Profile details</h2></div>
+        <div class="card-body">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="details">
+          <div class="form-grid">
+            <div class="field"><label for="name">Full name</label><input class="input" id="name" name="name" value="<?= e($_POST['name'] ?? $user['customer_fname']) ?>" required><?= err($errors, 'name') ?></div>
+            <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" value="<?= e($_POST['email'] ?? $user['customer_email']) ?>" required><?= err($errors, 'email') ?></div>
+            <div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" type="tel" value="<?= e($_POST['phone'] ?? $user['customer_phone']) ?>"></div>
+            <div class="field"><label for="address">Address</label><input class="input" id="address" name="address" value="<?= e($_POST['address'] ?? $user['customer_address']) ?>"></div>
+          </div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save changes</button></div>
+        </div>
+      </form>
+
+      <form class="card" id="password" method="post" action="<?= url('profile.php') ?>#password" novalidate>
+        <div class="card-head"><h2>Change password</h2></div>
+        <div class="card-body">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="password">
+          <div class="form-grid">
+            <div class="field span-2"><label for="current_password">Current password</label><input class="input" id="current_password" name="current_password" type="password" autocomplete="current-password" required><?= err($errors, 'current_password') ?></div>
+            <div class="field"><label for="new_password">New password</label><input class="input" id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="8" required><?= err($errors, 'new_password') ?: '<span class="hint">At least 8 characters</span>' ?></div>
+            <div class="field"><label for="confirm_password">Confirm new password</label><input class="input" id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required><?= err($errors, 'confirm_password') ?></div>
+          </div>
+          <div class="form-actions"><button class="btn btn-dark" type="submit">Update password</button></div>
+        </div>
+      </form>
     </div>
   </div>
-</div>
+</section>
 
-
-
-<?php
-//for edit backend users data php and mysql
-if (isset($_POST['save'])) {
-
-  if (!empty($_POST['name']) and !empty($_POST['email'])) {
-    include "includes/config.php";
-    $stmt6 = $conn->prepare("UPDATE customer SET customer_fname = ?, customer_email = ? WHERE customer_id = ?");
-    $stmt6->bind_param('ssi', $_POST['name'], $_POST['email'], $customer_id);
-    $stmt6->execute();
-    $conn->close();
-    echo "success";
-  }
-  if (!empty($_POST['address'])) {
-    include "includes/config.php";
-    $stmt6 = $conn->prepare("UPDATE customer SET customer_address = ? WHERE customer_id = ?");
-    $stmt6->bind_param('si', $_POST['address'], $customer_id);
-    $stmt6->execute();
-
-    $conn->close();
-    echo "success";
-  }
-  if (!empty($_POST['number'])) {
-    include "includes/config.php";
-    $stmt6 = $conn->prepare("UPDATE customer SET customer_phone = ? WHERE customer_id = ?");
-    $stmt6->bind_param('si', $_POST['number'], $customer_id);
-    $stmt6->execute();
-
-    $conn->close();
-    echo "success";
-  }
-}
-?>
-<br>
-<!-- Orders Card -->
-<div class="col d-flex justify-content-center">
-  <div class="card" style="width: 70%">
-    <div class="card-body">
-      <h5 class="card-title">Your Orders</h5>
-
-      <?php if ($orders_result->num_rows > 0): ?>
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Product</th>
-              <th>Quantity</th>
-              <th>Total Price</th>
-              <th>Order Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            <?php while ($order = $orders_result->fetch_assoc()): ?>
-              <tr>
-                <td><?php echo $order['product_name']; ?></td>
-                <td><?php echo $order['quantity']; ?></td>
-                <td><?php echo "$" . $order['total_price']; ?></td>
-                <td><?php echo date("F j, Y", strtotime($order['order_date'])); ?></td>
-              </tr>
-            <?php endwhile; ?>
-          </tbody>
-        </table>
-      <?php else: ?>
-        <p>You have no orders yet.</p>
-      <?php endif; ?>
-    </div>
-  </div>
-</div>
-</div>
-</div>
-
-
-
-
-<?php
-include_once('./includes/footer.php')
-?>
-<script src="./js/jquery.js" type="text/javascript"></script>
-<script src="./js/bootstrap.min.js" type="text/javascript"></script>
-<script src="./js/edit.js"></script>
+<?php require __DIR__ . '/includes/layout/footer.php'; ?>

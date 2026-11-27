@@ -5,7 +5,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 if (($_SESSION['customer_role'] ?? '') !== 'admin') {
-    $target = '../index.php?AdminRestricted';
+    $target = function_exists('url') ? url('admin/login.php') : 'login.php';
     if (!headers_sent()) {
         header('Location: ' . $target);
     } else {

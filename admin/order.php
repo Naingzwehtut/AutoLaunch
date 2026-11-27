@@ -1,125 +1,68 @@
-<?php 
-    include_once('./includes/headerNav.php');
-    include_once('./includes/restriction.php');
-    if(!(isset($_SESSION['logged-in']))){
-      if (!headers_sent()) { header("Location: login.php?unauthorizedAccess"); } else { echo "<script>window.location.href = \"login.php?unauthorizedAccess\";</script>"; }
-      exit;
-    }
-?>
-
-<h1>Orders</h1>
-<hr>
 <?php
-  include "includes/config.php";
-     
-        /* define how much data to show in a page from the database */
-        $limit = 4;
-        if(isset($_GET['page'])){
-          $page = max(1, (int) $_GET['page']);
-          switch($page){
-            case 1: $sn = 0; break;
-            case 2: $sn = 4; break;
-            case 3: $sn = 8; break;
-            case 4: $sn = 12; break;
-            case 5: $sn = 16; break;
-            case 6: $sn = 20; break;
-          }
-        }else{
-          $page = 1;
-          switch($page){
-            case 1: $sn = 0; break;
-            case 2: $sn = 4; break;
-            case 3: $sn = 8; break;
-            case 4: $sn = 12; break;
-            case 5: $sn = 16; break;
-            case 6: $sn = 20; break;
-          }
-        }
-        // define from which row to start extracting data from the database
-        $offset = ($page - 1) * $limit;
+require __DIR__ . '/includes/bootstrap.php';
 
-        // SQL query to join orders with customers
-        $sql = "SELECT orders.*, customer.customer_fname 
-                FROM orders 
-                JOIN customer ON orders.user_id = customer.customer_id 
-                LIMIT {$offset}, {$limit}";
-        $result = $conn->query($sql);
-        
-        if ($result->num_rows > 0) { ?>
-    
-    <div class="table-cont">
-    <table class="table">
-  <thead>
-    <tr>
-      <th scope="col">S.No</th>
-      <th scope="col">Product Name</th>
-      <th scope="col">Customer Name</th>
-      <th scope="col">Quantity</th>
-      <th scope="col">Total Price</th>
-      <th scope="col">Order Date</th>
-      <th scope="col">Edit</th>      
-      <th scope="col">Delete</th>      
-    </tr>
-  </thead>
-  <tbody class="table-group-divider">
-<?php 
-// output data of each row
-while($row = $result->fetch_assoc()) {
-    $sn = $sn + 1;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete') {
+    require_csrf('admin/order.php');
+    $orderId = (int) ($_POST['id'] ?? 0);
+    $stmt = $conn->prepare("DELETE FROM orders WHERE order_id = ?");
+    $stmt->bind_param('i', $orderId);
+    $stmt->execute();
+    flash('success', 'Order #' . $orderId . ' was deleted.');
+    redirect('admin/order.php');
+}
+
+$q = trim((string) ($_GET['q'] ?? ''));
+$like = '%' . $q . '%';
+$stmt = $conn->prepare("SELECT o.*, c.customer_fname, c.customer_email, c.customer_phone
+    FROM orders o LEFT JOIN customer c ON c.customer_id = o.user_id
+    WHERE ? = '' OR o.product_name LIKE ? OR c.customer_fname LIKE ? OR c.customer_email LIKE ?
+    ORDER BY o.order_date DESC, o.order_id DESC");
+$stmt->bind_param('ssss', $q, $like, $like, $like);
+$stmt->execute();
+$orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$sum = array_sum(array_column($orders, 'total_price'));
+
+$adminTitle = 'Orders';
+$adminNav = 'orders';
+require __DIR__ . '/includes/layout-header.php';
 ?>
-    <tr>
-      <th scope="row"><?php echo $sn ?></th>
-      <td><?php echo $row["product_name"] ?></td>
-      <td><?php echo $row["customer_fname"] ?></td>
-      <td><?php echo $row["quantity"] ?></td>    
-      <td scope="row"><?php echo "$" . $row["total_price"] ?></td>
-      <td><?php echo $row["order_date"] ?></td>
-      <td>
-        <a class="fn_link" href="update-order.php?id=<?php echo $row["order_id"] ?>">
-        <i class='fa fa-edit' style="color:red;"></i>
-        </a>
-      </td>          
-      <td scope="row">
-        <a class="fn_link" href="remove-order.php?id=<?php echo $row["order_id"] ?>">
-          <i class='fa fa-trash' style="color:red;"></i>
-        </a>
-      </td>         
-    </tr>
-
-<?php }} else { echo "No orders found"; }
-             $conn->close(); 
-?>
-
-</table>
+<div class="admin-page-head">
+  <div><h1>Orders</h1><p><?= count($orders) ?> <?= count($orders) === 1 ? 'reservation' : 'reservations' ?> worth <?= money($sum) ?>.</p></div>
 </div>
 
-<!-- Pagination -->
-<?php
-    include "includes/config.php"; 
-    // Pagination button using PHP with active effects 
-    $sql1 = "SELECT * FROM orders";
-    $result1 = mysqli_query($conn, $sql1) or die("Query Failed.");
-
-    if(mysqli_num_rows($result1) > 0) {
-        $total_orders = mysqli_num_rows($result1);
-        $total_page = ceil($total_orders / $limit);
-?>
-    <nav aria-label="..." style="margin-left: 10px;">
-      <ul class="pagination pagination-sm">
-        <?php 
-            for($i = 1; $i <= $total_page; $i++) {
-                // Add active class only for the current page
-                $active = ($page == $i) ? "active" : "";
-        ?>
-        <li class="page-item <?php echo $active; ?>">
-            <a class="page-link" 
-               href="order.php?page=<?php echo $i; ?>" 
-               style="<?php echo ($page == $i) ? 'color: white; background-color: red; border: 1px solid red;' : ''; ?> color:black;" >
-                <?php echo $i; ?>
-            </a>
-        </li>
-        <?php } ?>
-      </ul>
-    </nav>
-<?php } ?>
-
+<div class="card">
+  <form class="toolbar" method="get" action="<?= url('admin/order.php') ?>">
+    <div class="search"><?= icon('search', 'icon-sm') ?><input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Search car or customer" aria-label="Search orders"></div>
+    <button class="btn btn-outline btn-sm" type="submit">Search</button>
+  </form>
+  <?php if ($orders): ?>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Order</th><th>Car</th><th>Customer</th><th class="text-right">Qty</th><th class="text-right">Total</th><th>Date</th><th class="text-right"></th></tr></thead>
+        <tbody>
+          <?php foreach ($orders as $o): ?>
+            <tr>
+              <td class="muted">#<?= (int) $o['order_id'] ?></td>
+              <td class="cell-title"><?= e($o['product_name']) ?><br><span class="muted small"><?= money($o['product_price']) ?> each</span></td>
+              <td><?php if ($o['customer_fname']): ?><?= e($o['customer_fname']) ?><br><a class="small" href="mailto:<?= e($o['customer_email']) ?>"><?= e($o['customer_email']) ?></a><?= $o['customer_phone'] ? '<br><span class="muted small">' . e($o['customer_phone']) . '</span>' : '' ?><?php else: ?><span class="muted">Deleted customer</span><?php endif; ?></td>
+              <td class="text-right"><?= (int) $o['quantity'] ?></td>
+              <td class="text-right nowrap"><strong style="color:var(--ink)"><?= money($o['total_price']) ?></strong></td>
+              <td class="nowrap"><?= e(date('j M Y, H:i', strtotime($o['order_date']))) ?></td>
+              <td>
+                <div class="actions">
+                  <form method="post" action="<?= url('admin/order.php') ?>" data-confirm="Delete order #<?= (int) $o['order_id'] ?>?">
+                    <?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $o['order_id'] ?>">
+                    <button class="btn btn-soft-danger btn-xs" type="submit" title="Delete order"><?= icon('trash', 'icon-sm') ?></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  <?php else: ?>
+    <div class="card-body"><div class="empty-state" style="border:0"><div class="empty-icon"><?= icon('receipt', 'icon-lg') ?></div><h2>No orders<?= $q !== '' ? ' found' : ' yet' ?></h2><p>Reservations from the store will appear here.</p></div></div>
+  <?php endif; ?>
+</div>
+<?php require __DIR__ . '/includes/layout-footer.php'; ?>

@@ -1,139 +1,60 @@
 <?php
-      include_once('./includes/restriction.php');
-?>
+require __DIR__ . '/../includes/bootstrap.php';
 
+if (is_admin()) {
+    redirect('admin/index.php');
+}
+
+$error = '';
+$email = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf('admin/login.php');
+    $email = trim((string) ($_POST['userEmail'] ?? ''));
+    $stmt = $conn->prepare("SELECT * FROM customer WHERE customer_email = ? LIMIT 1");
+    $stmt->bind_param('s', $email);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+
+    if ($row && $row['customer_role'] === 'admin'
+        && verify_customer_password($conn, (int) $row['customer_id'], (string) ($_POST['password'] ?? ''), $row['customer_pwd'])) {
+        sign_in($row);
+        redirect('admin/index.php');
+    }
+    $error = 'That email and password do not match an admin account.';
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css"
-      integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65"
-      crossorigin="anonymous"
-    />
-    
-    <title>ADMIN | Login</title>
-
-    <style>
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      body {
-        display: flex;
-        flex-direction: column;
-        height: 100vh;
-        justify-content: center;
-        align-items: center;
-      }
-      form {
-        border: 1px solid red;
-        width: 400px;
-        padding: 25px;
-        border-radius: 10px;
-      }
-      .logo-box {
-        padding: 10px;
-        display: flex;
-        justify-content: center;
-        flex-direction: column;
-        align-items: center;
-      }
-      #signup-btn {
-        text-decoration: none;
-        color: white;
-      }
-      h4{
-        text-align: center;
-        margin: 15px;
-      }
-    </style>
-  </head>
-  <body>
-
-    <form action="<?php $_SERVER['PHP_SELF']; ?>" method ="POST">
-      <div class="logo-box">
-        <img
-          src="./upload/<?php echo $_SESSION['web-img']; ?>"
-          alt="logo"
-          width="200px"
-        />
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin sign in | <?= e($site['name']) ?></title>
+  <link rel="icon" type="image/png" href="<?= url('images/favicon.png') ?>">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?= url('css/app.css') ?>">
+  <link rel="stylesheet" href="<?= url('css/admin.css') ?>">
+</head>
+<body>
+<main class="admin-login">
+  <div class="card">
+    <div class="card-body stack">
+      <a class="logo" href="<?= url('index.php') ?>"><img src="<?= logo_url() ?>" alt=""><?= e($site['name']) ?></a>
+      <div style="text-align:center">
+        <h1 style="font-size:1.5rem;margin-bottom:4px">Admin sign in</h1>
+        <p class="muted mb-0">Manage cars, orders and customers.</p>
       </div>
-      <h4>Admin Panel Login</h4>
-      <div class="row mb-3">
-        <div class="col-sm-12">
-          <input
-            id="inputEmail"
-            name="userEmail"
-            type="email"
-            class="form-control"
-            placeholder="Email"
-            required
-          />
-        </div>
-      </div>
-      <div class="row mb-3">
-     
-        <div class="col-sm-12">
-          <input
-            id="inputPassword"
-            name="password"
-            type="password"
-            class="form-control"
-            placeholder="Password"
-            required
-          />
-        </div>
-      </div>
-
-
-      <div style="float: right">
-
-        <button 
-        type="submit" 
-        name="login" 
-        class="btn btn-primary"
-        >
-            Sign in
-        </button>
-      </div>
-    </form>
-
-    <?php 
-        if (isset($_POST['login'])) {
-            include "includes/config.php";
-            if (empty($_POST['userEmail']) || empty($_POST['password'])) {
-                echo '<div class="alert alert-danger">All Fields must be entered.</div>';
-                die();
-            } else {
-                require_once __DIR__ . '/../includes/auth.php';
-
-                $stmt = $conn->prepare("SELECT customer_id, customer_pwd, customer_role FROM customer WHERE customer_email = ? LIMIT 1");
-                $stmt->bind_param('s', $_POST['userEmail']);
-                $stmt->execute();
-                $row = $stmt->get_result()->fetch_assoc();
-                $stmt->close();
-
-                if (
-                    $row
-                    && $row['customer_role'] === 'admin'
-                    && verify_customer_password($conn, (int) $row['customer_id'], $_POST['password'], $row['customer_pwd'])
-                ) {
-                    session_regenerate_id(true);
-                    $_SESSION['logged-in'] = '1';
-                    header("Location: ./post.php");
-                    exit;
-                } else {
-                    echo '<div class="alert alert-danger">Username and Password are not matched.</div>';
-                }
-                }
-            }
-    ?>
-    
-
-  </body>
+      <?php foreach (take_flashes() as $f): ?><div class="alert alert-info"><?= icon('info') ?><div><?= e($f['message']) ?></div></div><?php endforeach; ?>
+      <?php if ($error): ?><div class="alert alert-error"><?= icon('alert') ?><div><?= e($error) ?></div></div><?php endif; ?>
+      <form method="post" action="<?= url('admin/login.php') ?>" class="stack">
+        <?= csrf_field() ?>
+        <div class="field"><label for="userEmail">Email</label><input class="input" id="userEmail" name="userEmail" type="email" autocomplete="username" required autofocus value="<?= e($email) ?>"></div>
+        <div class="field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
+        <button class="btn btn-primary btn-lg btn-block" type="submit" name="login"><?= icon('lock') ?>Sign in</button>
+      </form>
+      <p class="small muted" style="text-align:center;margin:0"><a href="<?= url('index.php') ?>"><?= icon('arrow-left', 'icon-sm') ?> Back to the store</a></p>
+    </div>
+  </div>
+</main>
+</body>
 </html>

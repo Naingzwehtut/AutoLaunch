@@ -1,121 +1,67 @@
-<?php 
-    include_once('./includes/headerNav.php');
-    include_once('./includes/restriction.php');
-
-    //this will provide previous user value before updating 
-    include "includes/config.php";
-    $customer_id = (int) ($_GET['id'] ?? 0);
-    $stmt = $conn->prepare("SELECT * FROM customer WHERE customer_id = ?");
-    $stmt->bind_param('i', $customer_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    // output data of each row
-    $row = $result->fetch_assoc();
-    $_SESSION['previous_name'] = $row['customer_fname'];
-    $_SESSION['previous_phone'] = $row['customer_phone'];
-    $_SESSION['previous_address'] = $row['customer_address'];
-    $_SESSION['previous_role'] = $row['customer_role'];
-    $conn->close();
- ?>
- <head>
-     <style>
-        .content-box {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            height: 80vh;
-        }
-         .update{
-            border: 1px solid black;
-            width: 60%;
-            padding: 25px;
-            border-radius: 16px;
-            background-color: #f1f1f1;
-         }
-         
-     </style>
- </head>
-
- <div class="content-box">
-    <div class="update">
-<h1>Update User Details</h1>
-    <form class="row g-3" action="<?php $_SERVER['PHP_SELF']; ?>" method="POST">
-      <div class="col-md-6">
-        <label for="inputEmail4" class="form-label">Name</label>
-        <input
-          name="name"
-          type="text"
-          class="form-control"
-          value="<?php echo $_SESSION['previous_name']?>"
-        />
-      </div>
-      <div class="col-md-6">
-        <label for="inputPassword4" class="form-label">Phone</label>
-        <input
-          type="number"
-          name="phone"
-          class="form-control"
-          value="<?php echo $_SESSION['previous_phone'] ?>"
-        />
-      </div>
-      <div class="col-12">
-        <label for="inputAddress" class="form-label">Address</label>
-        <input
-          type="text"
-          name="address"
-          class="form-control"
-          placeholder="1234 Main St"
-          value="<?php echo $_SESSION['previous_address'] ?>"
-        />
-      </div>
-      <div class="col-md-4">
-        <label for="inputState" class="form-label">Role</label>
-        <select id="role_update" name="role" class="form-select">
-          <?php 
-       if($_SESSION['previous_role']=='admin'){
-           ?>
-          <option value="admin" selected>Admin</option>
-          <option value="normal">Normal</option>
-          <?php  } else{?>
-          <option value="admin">Admin</option>
-          <option value="normal" selected>Normal</option>
-          <?php } ?>
-        </select>
-      </div>
-      <div class="col-12">
-        <button type="submit" class="btn btn-danger" name="update">
-          Update
-        </button>
-      </div>
-    </form>
- </div>
-
- </div>
-
-
-
 <?php
-   if(isset($_POST['update'])){
-    //below sql will update user details inside sql table when update is clicked
-    include "includes/config.php";
-    $stmt1 = $conn->prepare("UPDATE customer
-             SET customer_fname = ?,
-                 customer_phone = ?,
-                 customer_address = ?,
-                 customer_role = ?
-             WHERE customer_id = ?");
-    $stmt1->bind_param('ssssi', $_POST['name'], $_POST['phone'], $_POST['address'], $_POST['role'], $customer_id);
-    $stmt1->execute();
-    $stmt1->close();
+require __DIR__ . '/includes/bootstrap.php';
 
-    $conn->close();
-    $target = "update-user.php?id=" . $customer_id . "&succesfullyUpdated";
-    if (!headers_sent()) {
-        header("Location: " . $target);
-    } else {
-        echo '<script>window.location.href = ' . json_encode($target) . ';</script>';
+$id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
+$stmt = $conn->prepare("SELECT * FROM customer WHERE customer_id = ?");
+$stmt->bind_param('i', $id);
+$stmt->execute();
+$customer = $stmt->get_result()->fetch_assoc();
+if (!$customer) {
+    flash('error', 'That customer no longer exists.');
+    redirect('admin/users.php');
+}
+$isMe = $id === current_user_id();
+$errors = [];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf('admin/update-user.php?id=' . $id);
+    $name = trim((string) ($_POST['name'] ?? ''));
+    $phone = trim((string) ($_POST['phone'] ?? ''));
+    $address = trim((string) ($_POST['address'] ?? ''));
+    // You can't remove your own admin access by accident.
+    $role = $isMe ? 'admin' : (($_POST['role'] ?? '') === 'admin' ? 'admin' : 'normal');
+    if (mb_strlen($name) < 2) $errors['name'] = 'Enter a name.';
+
+    if (!$errors) {
+        $stmt = $conn->prepare("UPDATE customer SET customer_fname = ?, customer_phone = ?, customer_address = ?, customer_role = ? WHERE customer_id = ?");
+        $stmt->bind_param('ssssi', $name, $phone, $address, $role, $id);
+        $stmt->execute();
+        flash('success', $name . "'s account was updated.");
+        redirect('admin/users.php');
     }
-    exit;
-   }
+    $customer = array_merge($customer, ['customer_fname' => $name, 'customer_phone' => $phone, 'customer_address' => $address, 'customer_role' => $role]);
+}
+
+$adminTitle = 'Edit customer';
+$adminNav = 'customers';
+require __DIR__ . '/includes/layout-header.php';
 ?>
+<div class="admin-page-head">
+  <div>
+    <nav class="breadcrumbs" style="margin-bottom:6px"><a href="<?= url('admin/users.php') ?>">Customers</a><?= icon('chevron-right', 'icon-sm') ?><span><?= e($customer['customer_fname']) ?></span></nav>
+    <h1>Edit customer</h1><p><?= e($customer['customer_email']) ?></p>
+  </div>
+</div>
+
+<form class="card" method="post" action="<?= url('admin/update-user.php?id=' . $id) ?>" style="max-width:760px" novalidate>
+  <div class="card-body">
+    <?= csrf_field() ?>
+    <div class="form-grid">
+      <div class="field"><label for="name">Name</label><input class="input" id="name" name="name" value="<?= e($customer['customer_fname']) ?>" required><?php if (isset($errors['name'])): ?><span class="hint" style="color:var(--danger)"><?= e($errors['name']) ?></span><?php endif; ?></div>
+      <div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" value="<?= e($customer['customer_phone']) ?>"></div>
+      <div class="field span-2"><label for="address">Address</label><input class="input" id="address" name="address" value="<?= e($customer['customer_address']) ?>"></div>
+      <div class="field"><label for="role">Role</label>
+        <select class="select" id="role" name="role" <?= $isMe ? 'disabled' : '' ?>>
+          <option value="normal" <?= $customer['customer_role'] !== 'admin' ? 'selected' : '' ?>>Customer</option>
+          <option value="admin" <?= $customer['customer_role'] === 'admin' ? 'selected' : '' ?>>Admin</option>
+        </select>
+        <span class="hint"><?= $isMe ? 'You cannot change your own role.' : 'Admins can sign in to this panel.' ?></span>
+      </div>
+    </div>
+    <div class="form-actions">
+      <a class="btn btn-outline" href="<?= url('admin/users.php') ?>">Cancel</a>
+      <button class="btn btn-primary" type="submit" name="update"><?= icon('check', 'icon-sm') ?>Save changes</button>
+    </div>
+  </div>
+</form>
+<?php require __DIR__ . '/includes/layout-footer.php'; ?>

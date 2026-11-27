@@ -1,118 +1,64 @@
-
-<?php 
-    include_once('./includes/headerNav.php');
-    include_once('./includes/restriction.php');
-    if(!(isset($_SESSION['logged-in']))){
-      if (!headers_sent()) { header("Location: login.php?unauthorizedAccess"); } else { echo "<script>window.location.href = \"login.php?unauthorizedAccess\";</script>"; }
-      exit;
-    }
- ?>
-
-<h1>Users</h1>
-<hr>
 <?php
-  include "includes/config.php";
-     
-        /* define how much data to show in a page from database*/
-        $limit = 4;
-        if(isset($_GET['page'])){
-          $page = max(1, (int) $_GET['page']);
-          switch($page){
-            case 1: $sn = 0; break;
-            case 2: $sn = 4;break;
-            case 3: $sn = 8; break;
-            case 4: $sn = 12; break;
-            case 5: $sn = 16; break;
-            case 6: $sn = 20; break;
-          }
-        }else{
-          $page = 1;
-          switch($page){
-            case 1: $sn = 0; break;
-            case 2: $sn = 4;break;
-            case 3: $sn = 8; break;
-            case 4: $sn = 12; break;
-            case 5: $sn = 16; break;
-            case 6: $sn = 20; break;
-          }
-        }
-        //define from which row to start extracting data from database
-        $offset = ($page - 1) * $limit;
+require __DIR__ . '/includes/bootstrap.php';
 
-$sql = "SELECT * FROM customer LIMIT {$offset},{$limit}";
-$result = $conn->query($sql);
-if ($result->num_rows > 0) { ?>
-    
-    <div class="table-cont">
-    <table class="table">
-  <thead>
-    <tr>
-      <th scope="col">S.No</th>
-      <th scope="col">Name</th>
-      <th scope="col">Phone</th>
-      <th scope="col">Address</th>
-      <th scope="col">Role</th>
-      <th scope="col">Edit</th>      
-      <th scope="col">Delete</th>      
-    </tr>
-  </thead>
-  <tbody class="table-group-divider">
-<?php 
-// output data of each row
-while($row = $result->fetch_assoc()) {
-    $sn = $sn+1;
+$q = trim((string) ($_GET['q'] ?? ''));
+$like = '%' . $q . '%';
+$stmt = $conn->prepare("SELECT c.*, COUNT(o.order_id) AS order_count, COALESCE(SUM(o.total_price), 0) AS spent
+    FROM customer c LEFT JOIN orders o ON o.user_id = c.customer_id
+    WHERE ? = '' OR c.customer_fname LIKE ? OR c.customer_email LIKE ? OR c.customer_phone LIKE ?
+    GROUP BY c.customer_id ORDER BY c.customer_id DESC");
+$stmt->bind_param('ssss', $q, $like, $like, $like);
+$stmt->execute();
+$customers = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$adminTitle = 'Customers';
+$adminNav = 'customers';
+require __DIR__ . '/includes/layout-header.php';
 ?>
-    <tr>
-      <th scope="row"><?php echo $sn ?></th>
-      <td><?php echo $row["customer_fname"] ?></td>
-      <td><?php echo $row["customer_phone"] ?></td>    
-      <td scope="row"><?php echo $row["customer_address"] ?></td>
-      <td><?php echo $row["customer_role"] ?></td>
-      <td>
-        <a class="fn_link" href="update-user.php?id=<?php echo $row["customer_id"] ?>">
-        <i class='fa fa-edit' style="color:red;"></i>
-        </a>
-      </td>          
-      <td scope="row">
-        <a class="fn_link" href="remove-user.php?id=<?php echo $row["customer_id"] ?>">
-          <i class='fa fa-trash' style="color:red;"></i>
-        </a>
-      </td>         
-    </tr>
-
-<?php }}else { echo "0 results"; }
-             $conn->close(); 
-             ?>
-
-</table>
+<div class="admin-page-head">
+  <div><h1>Customers</h1><p><?= count($customers) ?> <?= count($customers) === 1 ? 'account' : 'accounts' ?><?= $q !== '' ? ' matching "' . e($q) . '"' : '' ?>.</p></div>
 </div>
 
-<!--Pagination-->
-<?php
-    include "includes/config.php"; 
-    // Pagination button using PHP with active effects 
-    $sql1 = "SELECT * FROM customer";
-    $result1 = mysqli_query($conn, $sql1) or die("Query Failed.");
-
-    if(mysqli_num_rows($result1) > 0) {
-        $total_products = mysqli_num_rows($result1);
-        $total_page = ceil($total_products / $limit);
-?>
-    <nav aria-label="..." style="margin-left: 10px;">
-      <ul class="pagination pagination-sm">
-        <?php 
-            for($i = 1; $i <= $total_page; $i++) {
-                // Add active class only for the current page
-                $active = ($page == $i) ? "active" : "";
-        ?>
-        <li class="page-item <?php echo $active; ?>">
-            <a class="page-link" 
-               href="users.php?page=<?php echo $i; ?>" 
-               style="<?php echo ($page == $i) ? 'color: white; background-color: red; border: 1px solid red;' : ''; ?> color:black;">
-                <?php echo $i; ?>
-            </a>
-        </li>
-        <?php } ?>
-      </ul>
-    </nav>
-<?php } ?>
+<div class="card">
+  <form class="toolbar" method="get" action="<?= url('admin/users.php') ?>">
+    <div class="search"><?= icon('search', 'icon-sm') ?><input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, email or phone" aria-label="Search customers"></div>
+    <button class="btn btn-outline btn-sm" type="submit">Search</button>
+  </form>
+  <?php if ($customers): ?>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Customer</th><th>Phone</th><th>Address</th><th>Role</th><th class="text-right">Orders</th><th class="text-right">Actions</th></tr></thead>
+        <tbody>
+          <?php foreach ($customers as $c): $isMe = (int) $c['customer_id'] === current_user_id(); ?>
+            <tr>
+              <td>
+                <div style="display:flex;gap:12px;align-items:center">
+                  <span class="avatar" style="width:36px;height:36px;font-size:.85rem"><?= e(mb_strtoupper(mb_substr($c['customer_fname'], 0, 1))) ?></span>
+                  <div><span class="cell-title"><?= e($c['customer_fname']) ?></span><?= $isMe ? ' <span class="muted small">(you)</span>' : '' ?><br><a class="small" href="mailto:<?= e($c['customer_email']) ?>"><?= e($c['customer_email']) ?></a></div>
+                </div>
+              </td>
+              <td class="nowrap"><?= e($c['customer_phone']) ?></td>
+              <td class="muted"><?= e($c['customer_address']) ?></td>
+              <td><?= $c['customer_role'] === 'admin' ? '<span class="badge badge-dark">Admin</span>' : '<span class="badge">Customer</span>' ?></td>
+              <td class="text-right nowrap"><?= (int) $c['order_count'] ?><?= $c['order_count'] ? '<br><span class="muted small">' . money($c['spent']) . '</span>' : '' ?></td>
+              <td>
+                <div class="actions">
+                  <a class="btn btn-outline btn-xs" href="<?= url('admin/update-user.php?id=' . (int) $c['customer_id']) ?>"><?= icon('edit', 'icon-sm') ?>Edit</a>
+                  <?php if (!$isMe): ?>
+                    <form method="post" action="<?= url('admin/remove-user.php') ?>" data-confirm="Delete <?= e($c['customer_fname']) ?>'s account? This cannot be undone.">
+                      <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $c['customer_id'] ?>">
+                      <button class="btn btn-soft-danger btn-xs" type="submit" title="Delete"><?= icon('trash', 'icon-sm') ?></button>
+                    </form>
+                  <?php endif; ?>
+                </div>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  <?php else: ?>
+    <div class="card-body muted">No customers match your search.</div>
+  <?php endif; ?>
+</div>
+<?php require __DIR__ . '/includes/layout-footer.php'; ?>

@@ -1,14 +1,14 @@
 <?php
-include_once "includes/restriction.php";
-include "includes/config.php";
+require __DIR__ . '/includes/bootstrap.php';
 
-$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-if ($id !== false && $id !== null) {
-    $stmt = $conn->prepare("DELETE FROM products WHERE product_id = ?");
-    $stmt->bind_param('i', $id);
-    $stmt->execute();
-    $stmt->close();
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect('admin/post.php');
 }
+require_csrf('admin/post.php');
 
-header("Location: post.php?succesfullyDeleted");
-exit;
+$id = (int) ($_POST['id'] ?? 0);
+$stmt = $conn->prepare("DELETE FROM products WHERE product_id = ?");
+$stmt->bind_param('i', $id);
+$stmt->execute();
+flash($stmt->affected_rows ? 'success' : 'error', $stmt->affected_rows ? 'The car was deleted.' : 'That car was already deleted.');
+redirect('admin/post.php');

@@ -1,137 +1,110 @@
-<?php 
-    include_once('./includes/headerNav.php');
-    include_once('./includes/restriction.php');
-    if(!(isset($_SESSION['logged-in']))){
-      if (!headers_sent()) { header("Location: login.php?unauthorizedAccess"); } else { echo "<script>window.location.href = \"login.php?unauthorizedAccess\";</script>"; }
-      exit;
-    }
- ?>
-
-
-
-    <div class="d-flex" style="justify-content: space-between; padding: 18px">
-      <h1>PRODUCTS</h1>
-      <button type="button" class="btn btn-danger btn-lg">
-        <a class="btn" href="add-post.php">ADD Products</a>
-      </button>
-    </div>
-<hr>
-
 <?php
-                  include "includes/config.php"; 
-                  /* define how much data to show in a page from database*/
-                  $limit = 10;
-                  if(isset($_GET['page'])){
-                    $page = max(1, (int) $_GET['page']);
-                    switch($page){
-                      case 1: $sn = 0; break;
-                      case 2: $sn = 4;break;
-                      case 3: $sn = 8; break;
-                      case 4: $sn = 12; break;
-                      case 5: $sn = 16; break;
-                      case 6: $sn = 20; break;
-                    }
-                  }else{
-                    $page = 1;
-                    switch($page){
-                      case 1: $sn = 0; break;
-                      case 2: $sn = 4;break;
-                      case 3: $sn = 8; break;
-                      case 4: $sn = 12; break;
-                      case 5: $sn = 16; break;
-                      case 6: $sn = 20; break;
-                    }
-                  }
-                  //define from which row to start extracting data from database
-                  $offset = ($page - 1) * $limit; //remember offset formula this is why we need page var here
+require __DIR__ . '/includes/bootstrap.php';
 
-                  // restriction.php only lets admins this far, so every product is listed
-                  /* select query of post table for admin user */
-                  //this will fetch product data in descending order with applied limitation per page
-                  $stmt = $conn->prepare("SELECT * FROM products
-                          ORDER BY products.product_id DESC LIMIT ?, ?");
-                  $stmt->bind_param('ii', $offset, $limit);
-                  $stmt->execute();
-                  $result = $stmt->get_result();
-                  //means if no of rows found on the basis of query is >0 then goes inside if
-                  if ($result->num_rows > 0) {
-                ?>
+$q = trim((string) ($_GET['q'] ?? ''));
+$brand = isset(BRANDS[$_GET['brand'] ?? '']) ? $_GET['brand'] : '';
+$stockFilter = in_array($_GET['stock'] ?? '', ['low', 'out'], true) ? $_GET['stock'] : '';
+$page = max(1, (int) ($_GET['page'] ?? 1));
+$perPage = 15;
 
-<div class="table-cont">
-<table class="table">
-  <thead>
-    <tr>
-      <th scope="col">S.No</th>
-      <th scope="col">Title</th>
-      <th scope="col">Category</th>
-      <th scope="col">Date</th>
-      <th scope="col">Author</th>
-      <th scope="col">Edit</th>
-      <th scope="col">Delete</th>
-    </tr>
-  </thead>
+$where = ['1 = 1'];
+$types = '';
+$params = [];
+if ($q !== '') {
+    $where[] = '(product_title LIKE ? OR model LIKE ? OR brand_name LIKE ?)';
+    $like = '%' . $q . '%';
+    array_push($params, $like, $like, $like);
+    $types .= 'sss';
+}
+if ($brand !== '') { $where[] = 'product_catag = ?'; $params[] = $brand; $types .= 's'; }
+if ($stockFilter === 'low') { $where[] = 'product_left BETWEEN 1 AND 1'; }
+if ($stockFilter === 'out') { $where[] = 'product_left <= 0'; }
+$whereSql = implode(' AND ', $where);
 
-  <tbody class="table-group-divider">
-<?php
-  while($row = $result->fetch_assoc()) { //this will run for every row at a time and run until row finished
-  $sn = $sn+1;
+$count = $conn->prepare("SELECT COUNT(*) FROM products WHERE $whereSql");
+if ($types) $count->bind_param($types, ...$params);
+$count->execute();
+$total = (int) $count->get_result()->fetch_row()[0];
+$pages = max(1, (int) ceil($total / $perPage));
+
+$offset = ($page - 1) * $perPage;
+$stmt = $conn->prepare("SELECT * FROM products WHERE $whereSql ORDER BY product_id DESC LIMIT ?, ?");
+$stmt->bind_param($types . 'ii', ...[...$params, $offset, $perPage]);
+$stmt->execute();
+$cars = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+function admin_cars_link(array $changes): string
+{
+    $query = array_filter(array_merge(['q' => $_GET['q'] ?? '', 'brand' => $_GET['brand'] ?? '', 'stock' => $_GET['stock'] ?? ''], $changes), fn($v) => $v !== '' && $v !== null);
+    return url('admin/post.php' . ($query ? '?' . http_build_query($query) : ''));
+}
+
+$adminTitle = 'Cars';
+$adminNav = 'cars';
+require __DIR__ . '/includes/layout-header.php';
 ?>
-    <tr>
-      <th scope="row"><?php echo $sn?></th>
-      <td><?php echo $row["product_title"] ?></td>
-      <td><?php echo $row["product_catag"] ?></td>
-      <td><?php echo $row["product_date"] ?></td>
-      <td><?php echo  $row["product_author"] ?></td>
-      <td>
-        <a class="fn_link" href="update-post.php?id=<?php echo $row["product_id"] ?>">
-        <i class='fa fa-edit' style="color: red;"></i>
-        </a>
-      </td>
-      <td>
-        <a class="fn_link" href="remove-post.php?id=<?php echo $row["product_id"] ?>">
-        <i class='fa fa-trash' style="color: red;"></i>
-        </a>
-      </td>
-    </tr>
 
-<?php 
-  }} else { echo "0 results"; }
-  $conn->close(); 
-?>
-</tbody>
-
-</table>
+<div class="admin-page-head">
+  <div><h1>Cars</h1><p><?= $total ?> <?= $total === 1 ? 'car' : 'cars' ?> in your inventory.</p></div>
+  <div class="actions"><a class="btn btn-primary" href="<?= url('admin/add-post.php') ?>"><?= icon('plus', 'icon-sm') ?>Add a car</a></div>
 </div>
-<!--Pagination-->
-<?php
-    include "includes/config.php"; 
-    // Pagination btn using php with active effects 
 
-    $sql1 = "SELECT * FROM products";
-    $result1 = mysqli_query($conn, $sql1) or die("Query Failed.");
+<div class="card">
+  <form class="toolbar" method="get" action="<?= url('admin/post.php') ?>">
+    <div class="search"><?= icon('search', 'icon-sm') ?><input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Search by title or model" aria-label="Search cars"></div>
+    <select class="select" name="brand" aria-label="Brand" data-autosubmit>
+      <option value="">All brands</option>
+      <?php foreach (BRANDS as $key => $label): ?><option value="<?= e($key) ?>" <?= $brand === $key ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+    </select>
+    <select class="select" name="stock" aria-label="Stock" data-autosubmit>
+      <option value="">Any stock</option>
+      <option value="low" <?= $stockFilter === 'low' ? 'selected' : '' ?>>Last one</option>
+      <option value="out" <?= $stockFilter === 'out' ? 'selected' : '' ?>>Sold out</option>
+    </select>
+    <button class="btn btn-outline btn-sm" type="submit">Filter</button>
+    <?php if ($q || $brand || $stockFilter): ?><a class="btn btn-ghost btn-sm" href="<?= url('admin/post.php') ?>">Reset</a><?php endif; ?>
+  </form>
 
-    if(mysqli_num_rows($result1) > 0){
-        $total_products = mysqli_num_rows($result1);
-        $total_page = ceil($total_products / $limit);
+  <?php if ($cars): ?>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th></th><th>Car</th><th>Brand</th><th>Year</th><th class="text-right">Price</th><th>Stock</th><th>Status</th><th class="text-right">Actions</th></tr></thead>
+        <tbody>
+          <?php foreach ($cars as $car): $stock = (int) $car['product_left']; ?>
+            <tr>
+              <td style="width:88px"><div class="thumb"><img src="<?= car_image_url($car['product_img']) ?>" alt=""></div></td>
+              <td><span class="cell-title"><?= e($car['product_title']) ?></span><br><span class="muted small">AL-<?= str_pad((string) $car['product_id'], 5, '0', STR_PAD_LEFT) ?><?= $car['body_type'] ? ' &middot; ' . e($car['body_type']) : '' ?></span></td>
+              <td><?= e(brand_label($car['product_catag'])) ?></td>
+              <td><?= e($car['year'] ?? '-') ?></td>
+              <td class="text-right nowrap"><strong style="color:var(--ink)"><?= money($car['product_price']) ?></strong><?php if (car_was_price($car)): ?><br><span class="price-was" style="margin:0"><?= money($car['discounted_price']) ?></span><?php endif; ?></td>
+              <td><span class="badge <?= $stock <= 0 ? 'badge-danger' : ($stock === 1 ? 'badge-warning' : 'badge-success') ?>"><?= $stock <= 0 ? 'Sold out' : $stock . ' in stock' ?></span></td>
+              <td><?= (string) $car['status'] === '1' ? '<span class="badge badge-brand">Listed</span>' : '<span class="badge">Hidden</span>' ?></td>
+              <td>
+                <div class="actions">
+                  <a class="btn btn-ghost btn-xs" href="<?= car_url($car) ?>" target="_blank" rel="noopener" title="View on store"><?= icon('eye', 'icon-sm') ?></a>
+                  <a class="btn btn-outline btn-xs" href="<?= url('admin/update-post.php?id=' . (int) $car['product_id']) ?>"><?= icon('edit', 'icon-sm') ?>Edit</a>
+                  <form method="post" action="<?= url('admin/remove-post.php') ?>" data-confirm="Delete <?= e($car['product_title']) ?>? This cannot be undone.">
+                    <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $car['product_id'] ?>">
+                    <button class="btn btn-soft-danger btn-xs" type="submit" title="Delete"><?= icon('trash', 'icon-sm') ?></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  <?php else: ?>
+    <div class="card-body"><div class="empty-state" style="border:0"><div class="empty-icon"><?= icon('car', 'icon-lg') ?></div><h2>No cars found</h2><p>Try a different search, or add your first car.</p><a class="btn btn-primary" href="<?= url('admin/add-post.php') ?>">Add a car</a></div></div>
+  <?php endif; ?>
+</div>
 
-?>
-<nav aria-label="..." style="margin-left: 10px;">
-  <ul class="pagination pagination-sm">
-    <?php 
-        for($i = 1; $i <= $total_page; $i++) {
-            // Add active class only for the current page
-            $active = ($page == $i) ? "active" : "";
-    ?>
-    <li class="page-item <?php echo $active; ?>">
-        <a class="page-link" 
-           href="post.php?page=<?php echo $i; ?>" 
-           style="<?php echo ($page == $i) ? 'color: white; background-color: red; border: 1px solid red;' : ''; ?> color:black;">
-            <?php echo $i; ?>
-        </a>
-    </li>
-    <?php }} ?>
-  </ul>
-</nav>
+<?php if ($pages > 1): ?>
+  <nav class="pagination" aria-label="Pages" style="margin-top:0">
+    <?php for ($p = 1; $p <= $pages; $p++): ?>
+      <?= $p === $page ? '<span class="is-current">' . $p . '</span>' : '<a href="' . admin_cars_link(['page' => $p]) . '">' . $p . '</a>' ?>
+    <?php endfor; ?>
+  </nav>
+<?php endif; ?>
 
-
-
+<?php require __DIR__ . '/includes/layout-footer.php'; ?>

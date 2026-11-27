@@ -1,45 +1,35 @@
 <?php
-include_once "includes/restriction.php";
-include "includes/config.php";
+require __DIR__ . '/includes/bootstrap.php';
 
-if (empty($_FILES['logo']['name'])) {
-  $file_name = basename($_POST['old_logo'] ?? '');
-} else {
-  $errors = array();
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect('admin/settings.php');
+}
+require_csrf('admin/settings.php');
 
-  $file_size = $_FILES['logo']['size'];
-  $file_tmp = $_FILES['logo']['tmp_name']; // A temporary address where the file is located before processing the upload request
-  $name_parts = explode('.', $_FILES['logo']['name']);
-  $file_ext = strtolower(end($name_parts));
-
-  $extensions = array("jpeg", "jpg", "png");
-
-  if (in_array($file_ext, $extensions) === false) {
-    $errors[] = "This extension file not allowed, Please choose a JPG or PNG file.";
-  }
-
-  if ($file_size > 2097152) {
-    $errors[] = "File size must be 2mb or lower.";
-  }
-
-  if (empty($errors) == true) {
-    // A generated name, so an upload can't overwrite another file
-    $file_name = uniqid('logo_', true) . '.' . $file_ext;
-    move_uploaded_file($file_tmp, "upload/" . $file_name);
-  } else {
-    foreach ($errors as $error) {
-      echo htmlspecialchars($error) . "<br>";
-    }
-    die();
-  }
+$name = mb_substr(trim((string) ($_POST['website_name'] ?? '')), 0, 60);
+$tagline = mb_substr(trim((string) ($_POST['footer_desc'] ?? '')), 0, 255);
+if ($name === '') {
+    flash('error', 'The store name cannot be empty.');
+    redirect('admin/settings.php');
 }
 
-$stmt = $conn->prepare("UPDATE settings SET website_name = ?, website_logo = ?, website_footer = ?");
-$stmt->bind_param('sss', $_POST["website_name"], $file_name, $_POST["footer_desc"]);
-
-if ($stmt->execute()) {
-  header("location: settings.php?saved");
-  exit;
-} else {
-  echo "Query Failed";
+try {
+    $logo = admin_store_upload('logo', 'logo_');
+} catch (RuntimeException $e) {
+    flash('error', $e->getMessage());
+    redirect('admin/settings.php');
 }
+
+$current = $conn->query("SELECT website_logo FROM settings LIMIT 1")->fetch_row();
+$logo = $logo ?? ($current[0] ?? '');
+
+if ($current) {
+    $stmt = $conn->prepare("UPDATE settings SET website_name = ?, website_logo = ?, website_footer = ?");
+} else {
+    $stmt = $conn->prepare("INSERT INTO settings (website_name, website_logo, website_footer) VALUES (?, ?, ?)");
+}
+$stmt->bind_param('sss', $name, $logo, $tagline);
+$stmt->execute();
+
+flash('success', 'Settings saved.');
+redirect('admin/settings.php');

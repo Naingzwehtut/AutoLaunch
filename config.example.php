@@ -6,4 +6,5 @@ return [
     'username' => 'root',
     'password' => '',
     'database' => 'ecommerce',
+    'port' => 3306,
 ];

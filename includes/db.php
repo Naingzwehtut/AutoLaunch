@@ -3,7 +3,8 @@
 // The credentials live in config.local.php at the project root, which is not committed.
 // Copy config.example.php to config.local.php and fill in your own values.
 
-$configFile = __DIR__ . '/../config.local.php';
+// AUTOLAUNCH_CONFIG can point to another config file, for example a test database.
+$configFile = getenv('AUTOLAUNCH_CONFIG') ?: __DIR__ . '/../config.local.php';
 if (!file_exists($configFile)) {
     http_response_code(500);
     die('Missing config.local.php. Copy config.example.php to config.local.php and set your database details.');
@@ -16,7 +17,8 @@ try {
         $dbConfig['host'],
         $dbConfig['username'],
         $dbConfig['password'],
-        $dbConfig['database']
+        $dbConfig['database'],
+        (int) ($dbConfig['port'] ?? 3306)
     );
     $conn->set_charset('utf8mb4');
 } catch (mysqli_sql_exception $e) {

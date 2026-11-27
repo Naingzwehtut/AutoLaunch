@@ -91,7 +91,3 @@ admin/                                 Admin panel
 css/app.css, css/admin.css             Styles
 database/                              Schema, demo data and migrations
 ```
-
-## Credits
-
-AutoLaunch started from [ShahandFahad/E-Commerce](https://github.com/ShahandFahad/E-Commerce), a PHP e-commerce project by Shah Fahad, and was reworked into a car dealership. Car photos belong to their respective manufacturers and are used for demonstration only.

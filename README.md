@@ -91,3 +91,7 @@ admin/                                 Admin panel
 css/app.css, css/admin.css             Styles
 database/                              Schema, demo data and migrations
 ```
+
+## Images
+
+Car images are for demonstration only and belong to their respective owners.
